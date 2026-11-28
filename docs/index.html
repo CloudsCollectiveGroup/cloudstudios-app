@@ -149,8 +149,12 @@ for (let i = 1; i <= VOR; i++) { const d = datum(-i); TAGE[-i] = WT[d.getUTCDay(
 const MINTAG = (k) => (k === 'ftag' ? 0 : -VOR);
 // Studio-Tag läuft von 08:00 bis 08:00 am Folgetag (Stunden 24–32 = 00–08 Uhr der Nacht), letzter Start 02:00
 const TV = 8, TB = 32, SPAN = TB - TV, START_BIS = 26;
-const H = (h) => { const x = ((+h % 24) + 24) % 24; return Math.round(x * 2) / 2; };
-const STARTS = Array.from({ length: START_BIS - TV + 1 }, (_, i) => i + TV);
+const uhrTeile = (h) => { const m = Math.round(((((+h % 24) + 24) % 24)) * 60); return [Math.floor(m / 60) % 24, m % 60]; };
+// Anzeige: volle Stunde „21“, sonst „21:15“; HM immer „21:00“
+const H = (h) => { const [a, b] = uhrTeile(h); return b ? a + ':' + String(b).padStart(2, '0') : String(a); };
+const HM = (h) => { const [a, b] = uhrTeile(h); return a + ':' + String(b).padStart(2, '0'); };
+// Startzeiten im Viertelstunden-Takt von 08:00 bis 02:00
+const STARTS = Array.from({ length: (START_BIS - TV) * 4 + 1 }, (_, i) => TV + i / 4);
 const abs = (tag, std) => tag * 24 + std;
 const STUDIOS = [
   { id: 's1', name: 'Studio 1', sub: '1 Cr/Std.', cph: 1, partner: null, selbst: true },
@@ -287,7 +291,7 @@ function s5Formular(f) {
     <div class="mono" style="color:#E2D6FF">PREMIUM · NUR MIT FREIGABE</div><b style="display:block;margin-top:4px;font-size:17px">Bewerbung für BlackClouds Studio 5</b>
     <div class="hinweis" style="margin-top:4px">Studio 5 ist etablierten Künstlerinnen und Künstlern vorbehalten. BlackClouds entscheidet persönlich. Wer einmal dauerhaft freigegeben ist, bucht danach selbst.</div>
     <form id="f-s5" class="liste" style="margin-top:12px;gap:10px">
-      <div class="raster" style="grid-template-columns:repeat(2,minmax(0,1fr))"><label>Beginn<select name="start">${STARTS.map((h) => `<option value="${h}" ${h === f.start ? 'selected' : ''}>${H(h)}</option>`).join('')}</select></label><label>Stunden<select name="std">${[2, 3, 4, 5, 6, 8, 10].map((h) => `<option ${h === f.std ? 'selected' : ''}>${h}</option>`).join('')}</select></label></div>
+      <div class="raster" style="grid-template-columns:repeat(2,minmax(0,1fr))"><label>Beginn<select name="start">${STARTS.map((h) => `<option value="${h}" ${h === f.start ? 'selected' : ''}>${HM(h)}</option>`).join('')}</select></label><label>Stunden<select name="std">${[2, 3, 4, 5, 6, 8, 10].map((h) => `<option ${h === f.std ? 'selected' : ''}>${h}</option>`).join('')}</select></label></div>
       <label>Künstlername<input name="kuenstler" required value="${esc(alt?.kuenstler || '')}" style="min-height:48px"></label>
       <label>Link (Spotify, Instagram oder YouTube)<input name="link" required value="${esc(alt?.link || '')}" style="min-height:48px"></label>
       <label>Monatliche Hörer (Spotify)${sel('hoerer', HOERER, alt?.hoerer ?? 0)}</label>
@@ -675,7 +679,7 @@ function intern() {
       <input type="hidden" name="art" value="${art}">
       ${art !== 'event' ? `<label>Raum<select name="studio">${STUDIOS.filter((x) => x.id !== 'lounge').map((x) => `<option value="${x.id}">${x.name}</option>`).join('')}</select></label>` : '<input type="hidden" name="studio" value="s1">'}
       <label>Tag<select name="tag">${TAGE.map((t, i) => `<option value="${i}" ${i === S.tag ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
-      <label>Beginn<select name="start">${STARTS.map((h) => `<option value="${h}" ${h === 14 ? 'selected' : ''}>${H(h)}</option>`).join('')}</select></label>
+      <label>Beginn<select name="start">${STARTS.map((h) => `<option value="${h}" ${h === 14 ? 'selected' : ''}>${HM(h)}</option>`).join('')}</select></label>
       <label>Stunden<input name="std" type="number" min="1" max="16" value="4"></label>${art === 'walkin' ? '<label>Preis brutto (€)<input name="preis" type="number" step="0.01" min="0" inputmode="decimal" placeholder="lt. Preisliste"></label><label>Angebot (AN-CS-…)<input name="angebot" placeholder="optional"></label>' : ''}
       ${art === 'credits' ? `<label style="grid-column:1/-1">Kunde<select name="kunde">${Object.entries(S.kunden).map(([k, v]) => `<option value="${k}">${v.name} · ${v.kn} · ${fmt(guthaben(k))} Credits</option>`).join('')}</select></label>` : `${art === 'walkin' ? '<label style="grid-column:1/-1">Kundennummer (falls vorhanden)<input name="kn" placeholder="KN-0xx" autocomplete="off"></label>' : ''}<label style="grid-column:1/-1">${art === 'walkin' ? 'Name' : art === 'event' ? 'Veranstaltung / Kunde' : 'Grund'}<input name="name" placeholder="${art === 'walkin' ? 'z. B. Walk-In Kai' : art === 'event' ? 'z. B. Release Party KN-104' : 'z. B. Reinigung'}" autocomplete="off"></label>`}
       <button class="primaer" type="submit" style="grid-column:1/-1;min-height:52px">${art === 'walkin' ? 'Anfrage eintragen (grün)' : art === 'credits' ? 'Buchen und Credits abziehen' : art === 'event' ? 'Lounge + Studio 1 sperren (rot)' : 'Blockieren (grau)'}</button>
@@ -836,13 +840,13 @@ function kunde() {
     <div class="karte" style="margin-top:10px;padding:10px">${kalenderHTML('ftag', { studios: [f.studio], sicht: 'kunde', schmal: true })}</div>
     ${!selbstBuchbar(f.studio, S.kunde) ? `${s5Formular(f)}` : `
     <div class="raster" style="grid-template-columns:repeat(2,minmax(0,1fr));margin-top:10px">
-      <label>Beginn<select data-fstart>${STARTS.map((h) => `<option value="${h}" ${h === f.start ? 'selected' : ''}>${H(h)}</option>`).join('')}</select></label>
+      <label>Beginn<select data-fstart>${STARTS.map((h) => `<option value="${h}" ${h === f.start ? 'selected' : ''}>${HM(h)}</option>`).join('')}</select></label>
       <label>Stunden<select data-fstd>${[2, 3, 4, 5, 6, 7, 8, 10, 12].map((h) => `<option ${h === f.std ? 'selected' : ''}>${h}</option>`).join('')}</select></label>
     </div>
     <div class="mono" style="margin-top:10px">EXTRAS · TLM 102 IMMER INKLUSIVE</div>
     <div class="chips" style="margin-top:6px">${['tlm103', 'u87'].map((e) => { const weg = extraBelegt(e, f.tag, f.start, f.start + f.std); const p = mitglied ? EXTRAS[e].crMitglied : EXTRAS[e].cr; return `<button class="${f[e] && !weg ? 'aktiv' : ''}" data-fextra="${e}" ${weg ? 'disabled' : ''}>${EXTRAS[e].name} · ${weg ? 'vergeben' : p ? '+' + p + ' Cr' : 'inklusive'}</button>`; }).join('')}</div>
     <div class="karte" style="margin-top:10px;background:rgba(77,163,255,.07);border-color:rgba(77,163,255,.3)"><div class="zeile"><span>${f.std} Std. × ${fmt(st.cph)} Cr${extraCr ? ' + Extras ' + extraCr : ''}</span><b>${fmt(bedarf)} Credits</b></div><div class="zeile"><span class="hinweis">Danach übrig</span><b>${bedarf <= gB ? fmt(gB - bedarf) : '—'}</b></div></div>
-    <div class="hinweis" style="margin-top:6px">Wechselzeit ist inklusive: Bitte räumen Sie das Studio bis ${H(f.start + f.std - 1)}:45 Uhr, damit die nächste Session pünktlich startet.</div>
+    <div class="hinweis" style="margin-top:6px">Wechselzeit ist inklusive: Bitte räumen Sie das Studio bis ${HM(f.start + f.std - 0.25)} Uhr, damit die nächste Session pünktlich startet.</div>
     <div id="k-msg" aria-live="polite"></div>
     <button class="primaer" style="width:100%;margin-top:10px;min-height:52px" data-kbuchen>Verbindlich buchen${fuerK ? ' für ' + esc(fuerK.name) : ''} · ${fmt(bedarf)} Credits</button>`}`;
   } else if (S.kTab === 'raum') {
@@ -960,13 +964,13 @@ function partner() {
       const bild = r && r.fotos ? `background-image:linear-gradient(100deg,rgba(8,12,22,.92) 35%,rgba(8,12,22,.45)),url(bilder/${r.fotos[0][0]}.jpg);background-size:cover;background-position:center` : 'background:linear-gradient(135deg,rgba(77,163,255,.22),rgba(167,123,255,.10) 60%,rgba(255,255,255,.03))';
       return `<button data-raum="${sid}" class="karte" style="width:100%;text-align:left;padding:18px;border-radius:26px;margin-top:10px;${bild};border-color:${jetzt ? 'rgba(255,255,255,.18)' : 'rgba(77,163,255,.55)'}">
         <div class="zeile"><span class="mono" style="color:#C9DBF2">${esc(ST[sid].name.toUpperCase())}</span><span class="mono" style="display:flex;align-items:center;gap:6px;color:${jetzt ? '#FFB37A' : '#7FE0AE'}"><i style="width:9px;height:9px;border-radius:50%;background:currentColor;box-shadow:0 0 10px currentColor"></i>${jetzt ? 'BELEGT' : 'FREI'}</span></div>
-        <div class="zahl" style="font-size:30px;margin-top:8px;color:${jetzt ? 'var(--ink)' : 'var(--gelb)'}">${jetzt ? 'bis ' + H(jetzt.bis) + ':00 Uhr' : 'Jetzt frei'}</div>
+        <div class="zahl" style="font-size:30px;margin-top:8px;color:${jetzt ? 'var(--ink)' : 'var(--gelb)'}">${jetzt ? 'bis ' + HM(jetzt.bis) + ' Uhr' : 'Jetzt frei'}</div>
         <div class="hinweis" style="margin-top:4px;color:#D5D8E0">${jetzt ? esc(anon(jetzt)) : next ? `Nächster Termin: ${next.tag === 0 ? 'heute' : next.tag === 1 ? 'morgen' : TAGE[next.tag]}, ${H(next.von)}–${H(next.bis)} Uhr` : 'Keine weiteren Termine geplant'}</div>
         <div class="chips" style="margin-top:12px;gap:6px">${[`Heute ${n.length} Termin${n.length === 1 ? '' : 'e'}`, `${fmt(std)} Std. belegt`, `Morgen ${morgen}`].map((c) => `<span style="padding:5px 11px;border-radius:999px;font-size:12px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.14)">${c}</span>`).join('')}</div></button>`;
     };
     const tl = (b) => { const laeuft = b.von <= JETZT && b.bis > JETZT, vorbei = b.bis <= JETZT, eigen = b.partner === S.partner;
       return `<div class="karte" style="display:flex;gap:14px;align-items:stretch;padding:12px 14px;${vorbei ? 'opacity:.5' : ''}${laeuft ? ';border-color:rgba(77,163,255,.6);background:rgba(77,163,255,.1)' : ''}">
-        <div style="min-width:52px;text-align:right"><b class="zahl" style="font-size:18px">${H(b.von)}:00</b><div class="hinweis">bis ${H(b.bis)}:00</div></div>
+        <div style="min-width:52px;text-align:right"><b class="zahl" style="font-size:18px">${HM(b.von)}</b><div class="hinweis">bis ${HM(b.bis)}</div></div>
         <i style="width:4px;border-radius:2px;background:var(--${eigen ? 'grau' : farbe(b) === 'lila' ? 'lila' : farbe(b)});flex:none"></i>
         <div style="flex:1;min-width:0"><b style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(anon(b))}</b><div class="hinweis">${esc(ST[b.studio].name)} · ${b.bis - b.von} Std.</div></div>
         ${laeuft ? '<span class="mono" style="align-self:center;color:var(--gelb)">LÄUFT</span>' : vorbei ? '<span class="mono" style="align-self:center">VORBEI</span>' : ''}</div>`; };
@@ -980,8 +984,8 @@ function partner() {
       <button data-raum="lounge" class="karte" style="text-align:left;padding:16px;border-radius:24px;min-height:150px;${ev ? 'border-color:rgba(255,90,95,.5);background:rgba(255,90,95,.1)' : 'border-color:rgba(52,199,123,.45);background:linear-gradient(160deg,rgba(52,199,123,.16),rgba(255,255,255,.03))'}">
         <div class="mono">KÜCHE &amp; CHILL-AREA</div>
         <div class="zahl" style="font-size:22px;margin-top:8px;color:${ev ? 'var(--rot)' : 'var(--gruen)'}">${ev ? 'gesperrt' : 'nutzbar'}</div>
-        <div class="hinweis" style="margin-top:4px">${ev ? 'Veranstaltung bis ' + H(ev.bis) + ':00' : naechstesEv ? 'Nächste Veranstaltung ' + TAGE[naechstesEv.tag] + ', ab ' + H(naechstesEv.von) + ' Uhr' : 'Keine Veranstaltung geplant'}</div>
-        <div class="hinweis">Studio 1 ${s1 ? 'belegt bis ' + H(s1.bis) + ':00' : 'jetzt frei'}</div></button>
+        <div class="hinweis" style="margin-top:4px">${ev ? 'Veranstaltung bis ' + HM(ev.bis) : naechstesEv ? 'Nächste Veranstaltung ' + TAGE[naechstesEv.tag] + ', ab ' + H(naechstesEv.von) + ' Uhr' : 'Keine Veranstaltung geplant'}</div>
+        <div class="hinweis">Studio 1 ${s1 ? 'belegt bis ' + HM(s1.bis) : 'jetzt frei'}</div></button>
       <button data-ptab="abrechnung" class="karte" style="text-align:left;padding:16px;border-radius:24px;min-height:150px;background:linear-gradient(160deg,rgba(77,163,255,.2),rgba(255,255,255,.03));border-color:rgba(77,163,255,.45)">
         <div class="mono">GUTSCHRIFT ${MONATE[datum(0).getUTCMonth()].toUpperCase()}</div>
         <div class="zahl" style="font-size:24px;margin-top:8px;color:var(--gelb)">${eur(summe)}</div>
@@ -1204,7 +1208,7 @@ document.addEventListener('click', (e) => {
       else el.textContent = r === 'SLOT_BELEGT' ? 'Dieser Zeitraum ist schon belegt.' : r;
       return;
     }
-    S.kTab = 'start'; toast(`Buchung bestätigt: ${ST[f.studio].name} ${TAGE[f.tag]} ${H(f.start)}–${H(f.start + f.std)} Uhr. Bitte bis ${H(f.start + f.std - 1)}:45 räumen.`); return;
+    S.kTab = 'start'; toast(`Buchung bestätigt: ${ST[f.studio].name} ${TAGE[f.tag]} ${H(f.start)}–${H(f.start + f.std)} Uhr. Bitte bis ${HM(f.start + f.std - 0.25)} räumen.`); return;
   }
   if (d.istorno) {
     const b = S.buchungen.find((x) => x.id === +d.istorno);
@@ -1357,7 +1361,7 @@ document.addEventListener('submit', (e) => {
     const bew = { kuenstler: String(g('kuenstler')).trim(), link: String(g('link')).trim(), hoerer: +g('hoerer'), releases: +g('releases'), label: String(g('label') || '').trim(), projekt: String(g('projekt')).trim(), engineer: !!g('engineer'), regeln: !!g('regeln') };
     S.bewerbungen[S.kunde] = bew;
     S.anfragen.push({ id: neueId(), art: 's5', kunde: S.kunde, text: `Studio 5: ${TAGE[fm.tag]}, ${H(start)}–${H(start + std)} Uhr · ${bew.projekt}`, status: 'offen', tag: fm.tag, start, std, bew });
-    log(S.kunden[S.kunde].name, 'Bewerbung Studio 5 gesendet'); teamMeldung(`Studio-5-Bewerbung · ${S.kunden[S.kunde].kn}`, `${bew.kuenstler} · ${TAGE[fm.tag]} ${H(start)}:00 · ${std} Std.`);
+    log(S.kunden[S.kunde].name, 'Bewerbung Studio 5 gesendet'); teamMeldung(`Studio-5-Bewerbung · ${S.kunden[S.kunde].kn}`, `${bew.kuenstler} · ${TAGE[fm.tag]} ${HM(start)} · ${std} Std.`);
     toast('Bewerbung gesendet. BlackClouds entscheidet, wir melden uns.'); return;
   }
   if (e.target.id === 'f-pauschale') {
@@ -1426,7 +1430,7 @@ document.addEventListener('submit', (e) => {
 function ausHash() { const h = (location.hash || '').slice(1); if (h.startsWith('partner-') && PARTNER[h.slice(8)]) { if (S.partner !== h.slice(8) || S.sicht !== 'partner') S.pTab = 'uebersicht'; S.sicht = 'partner'; S.partner = h.slice(8); } else if (['intern', 'kunde', 'partner', 'regeln'].includes(h)) S.sicht = h; render(); }
 window.addEventListener('hashchange', ausHash);
 for (let i = 0; i < 7; i++) S.codes[i] = CODES7[i];
-window.CS = { H, S, render, toast, meldung, alertKarte, ST, STUDIOS, TAGE, HEUTE, TARIFE, PTYPEN, ROLLEN, PARTNER, RECHTE, EVENTS, ARTIKEL, datum, abs, fmt, eur, esc, guthaben, belegt, eventPreis };
+window.CS = { H, HM, S, render, toast, meldung, alertKarte, ST, STUDIOS, TAGE, HEUTE, TARIFE, PTYPEN, ROLLEN, PARTNER, RECHTE, EVENTS, ARTIKEL, datum, abs, fmt, eur, esc, guthaben, belegt, eventPreis };
 if (window.CS_CONFIG) { window.CS_LIVE = true; } else { seed(); ausHash(); }
 }
 </script>

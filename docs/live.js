@@ -90,8 +90,8 @@
 
     // Buchungen
     S.buchungen = d.buchungen.map((b) => {
-      const beginn = new Date(b.beginn), dauer = Math.round((new Date(b.ende) - beginn) / 18e5) / 2;
-      let tag = tagVon(beginn), von = Math.round(stdVon(beginn) * 2) / 2;
+      const beginn = new Date(b.beginn), dauer = Math.round((new Date(b.ende) - beginn) / 9e5) / 4;
+      let tag = tagVon(beginn), von = Math.round(stdVon(beginn) * 4) / 4;
       if (von < NACHT) { tag -= 1; von += 24; }
       const x = { id: b.id, studio: b.studio, tag, von, bis: von + dauer, status: b.status, kunde: b.kunde || null, credits: +b.credits || 0, extras: [],
         erstattet: !!b.erstattet, grund: b.grund || null, partner: b.partner || null, gruppe: b.gruppe || null, gast: b.gast || null, kn: b.kn || null,
@@ -411,7 +411,7 @@
         try {
           const fuer = S.fuer && S.kunden[S.fuer] ? S.fuer : null;
           await rpc('credits_buchen', { p_studio: f.studio, p_start: zeitpunkt(f.tag, f.start), p_stunden: f.std, p_notiz: notiz, ...(fuer ? { p_kunde: fuer } : {}) });
-          S.kTab = 'start'; await laden(); C.toast(`Buchung bestätigt${fuer ? ' für ' + S.kunden[fuer].name : ''}: ${C.ST[f.studio].name} ${C.TAGE[f.tag]} ${C.H(f.start)}–${C.H(f.start + f.std)} Uhr. Bitte bis ${C.H(f.start + f.std - 1)}:45 räumen.`);
+          S.kTab = 'start'; await laden(); C.toast(`Buchung bestätigt${fuer ? ' für ' + S.kunden[fuer].name : ''}: ${C.ST[f.studio].name} ${C.TAGE[f.tag]} ${C.H(f.start)}–${C.H(f.start + f.std)} Uhr. Bitte bis ${C.HM(f.start + f.std - 0.25)} räumen.`);
         } catch (err) {
           const el = document.getElementById('k-msg'), m = String(err.message || '');
           if (el) { el.className = 'karte fehler'; el.style.marginTop = '10px';
