@@ -148,13 +148,15 @@ const VOR = 62;
 for (let i = 1; i <= VOR; i++) { const d = datum(-i); TAGE[-i] = WT[d.getUTCDay()] + ' ' + String(d.getUTCDate()).padStart(2, '0') + '.' + String(d.getUTCMonth() + 1).padStart(2, '0') + '.'; }
 const MINTAG = (k) => (k === 'ftag' ? 0 : -VOR);
 // Studio-Tag läuft von 08:00 bis 08:00 am Folgetag (Stunden 24–32 = 00–08 Uhr der Nacht), letzter Start 02:00
-const TV = 8, TB = 32, SPAN = TB - TV, START_BIS = 26;
+const TV = 8, TB = 32, SPAN = TB - TV, START_BIS = 29;
 const uhrTeile = (h) => { const m = Math.round(((((+h % 24) + 24) % 24)) * 60); return [Math.floor(m / 60) % 24, m % 60]; };
 // Anzeige: volle Stunde „21“, sonst „21:15“; HM immer „21:00“
 const H = (h) => { const [a, b] = uhrTeile(h); return b ? a + ':' + String(b).padStart(2, '0') : String(a); };
 const HM = (h) => { const [a, b] = uhrTeile(h); return a + ':' + String(b).padStart(2, '0'); };
-// Startzeiten im Viertelstunden-Takt von 08:00 bis 02:00
-const STARTS = Array.from({ length: (START_BIS - TV) * 4 + 1 }, (_, i) => TV + i / 4);
+// Startzeit: links Stunde (08 … 23, 00 … 05), rechts Minute (00 … 59)
+const STUNDEN = Array.from({ length: START_BIS - TV + 1 }, (_, i) => TV + i);
+const zeitWahl = (h, attrH, attrM) => { const std = Math.floor(h + 1e-9), min = Math.round((h - std) * 60);
+  return `<div style="display:flex;gap:6px"><select ${attrH} aria-label="Stunde" style="flex:1">${STUNDEN.map((x) => `<option value="${x}" ${x === std ? 'selected' : ''}>${String(x % 24).padStart(2, '0')}</option>`).join('')}</select><select ${attrM} aria-label="Minute" style="flex:1">${Array.from({ length: 60 }, (_, m) => `<option value="${m}" ${m === min ? 'selected' : ''}>${String(m).padStart(2, '0')}</option>`).join('')}</select></div>`; };
 const abs = (tag, std) => tag * 24 + std;
 const STUDIOS = [
   { id: 's1', name: 'Studio 1', sub: '1 Cr/Std.', cph: 1, partner: null, selbst: true },
@@ -203,12 +205,12 @@ const RAEUME = [
     regeln: ['Rauchen und Vapen nicht gestattet'], preis: '1 Credit / Std.',
     fotos: [['s1-01', 'Studio 1 mit Arbeitsplatz und Gesangsplatz'], ['s1-02', 'Arbeitsplatz mit Focal-Monitoren'], ['s1-03', 'Lounge-Ecke unter der Wolkendecke'], ['s1-04', 'Pult mit Outboard'], ['s1-05', 'Gesangsplatz mit Reflexionsfilter'], ['s1-06', 'Gesangsplatz'], ['s1-07', 'Apollo Twin X und Monitor-Controller'], ['s1-08', 'Klark Teknik 76-KT'], ['s1-09', 'dbx Preamp und Millenium Kopfhörerverstärker'], ['s1-10', 'beyerdynamic DT 990 PRO']] },
   { id: 's3', name: 'Basement Studio 3', zeile: 'Ein CloudStudios-Partner', personen: 'max. 5', flaeche: '[X] m²', merkmale: ['WLAN', 'Rauchen erlaubt'], ausstattung: [['Mikrofon', 'Neumann TLM 102'], ['Interface', '[Modell]'], ['Monitore', '[Modell]'], ['Kopfhörer', '[Anzahl · Modell]']], regeln: ['Rauchen und Vapen gestattet', 'Gegenstände der Betreiber nicht anfassen', 'Raum ordentlich hinterlassen'], preis: '1 Credit / Std.' },
-  { id: 's4', name: 'BlackClouds Studio 4', zeile: 'Basic · Produktion und Recording', personen: '[X]', flaeche: '[X] m²', merkmale: ['WLAN'], ausstattung: [['Mikrofon', 'Neumann TLM 102'], ['Interface', '[Modell]'], ['Monitore', '[Modell]'], ['Kopfhörer', '[Anzahl · Modell]']], regeln: ['Rauchen und Vapen nicht gestattet'], preis: '2 Credits / Std.' },
-  { id: 's5', name: 'BlackClouds Studio 5', zeile: 'Premium · Produktion, Mix und Recording · nur auf Anfrage', personen: '[X]', flaeche: '[X] m²', format: 'quer', treiber: 'Apollo x4',
+  { id: 's4', name: 'BlackClouds Studio 4', zeile: 'Basic · Produktion und Recording', personen: 'max. 5', flaeche: '[X] m²', merkmale: ['WLAN'], ausstattung: [['Mikrofon', 'Neumann TLM 102'], ['Interface', '[Modell]'], ['Monitore', '[Modell]'], ['Kopfhörer', '[Anzahl · Modell]']], regeln: ['Rauchen und Vapen nur am geöffneten Fenster, mit Abstand zum Equipment', 'Schuhe vor dem Betreten ausziehen', 'Jacken beim Betreten ausziehen und aufhängen', 'Keine Getränke am Equipment', 'Persönliche Gegenstände des Betreibers nicht anfassen'], preis: '2 Credits / Std.' },
+  { id: 's5', name: 'BlackClouds Studio 5', zeile: 'Premium · Produktion, Mix und Recording · nur auf Anfrage', personen: 'max. 5', flaeche: '[X] m²', format: 'quer', treiber: 'Apollo x4',
     merkmale: ['Premium', 'Lounge-Bereich mit Sessel und Sofa', 'LED-Ambientlicht', 'Akustik-Deckensegel', 'Großer Bildschirm'],
-    ausstattung: [['Monitore', 'Genelec, koaxial [Modell bestätigen]'], ['Interface', 'Universal Audio Apollo x4'], ['Studiotisch', 'Zaor mit Rack-Seitenteilen'], ['Mikrofon', 'Großmembran-Mikrofon [Modell]'], ['Kopfhörer', 'beyerdynamic DT 770 PRO (250 Ohm)'], ['Arbeitsplatz', 'großer Bildschirm, 2 Studiostühle']],
-    regeln: ['Vergabe nur nach Freigabe durch BlackClouds', 'Rauchen und Vapen nicht gestattet'], preis: '4,5 Credits / Std.',
-    fotos: [['s5-01', 'Arbeitsplatz mit Zaor-Tisch und Genelec-Monitoren'], ['s5-02', 'Gesangsplatz vor dem Arbeitsplatz'], ['s5-03', 'Großmembran-Mikrofon im Shockmount'], ['s5-04', 'Universal Audio Apollo x4'], ['s5-05', 'Genelec-Monitor'], ['s5-06', 'Lounge-Bereich und Arbeitsplätze'], ['s5-07', 'Rack mit Outboard'], ['s5-08', 'Deckensegel und LED-Licht']] },
+    ausstattung: [['Monitore', 'Genelec, koaxial [Modell bestätigen]'], ['Interface', 'Universal Audio Apollo x4'], ['Studiotisch', 'Zaor mit Rack-Seitenteilen'], ['Mikrofon', 'Warm Audio WA-8000'], ['Kopfhörer', 'beyerdynamic DT 770 PRO (250 Ohm)'], ['Arbeitsplatz', 'großer Bildschirm, 2 Studiostühle']],
+    regeln: ['Vergabe nur nach Freigabe durch BlackClouds', 'Striktes Rauch- und Vape-Verbot', 'Schuhe vor dem Betreten ausziehen', 'Keine Getränke am Equipment, vor allem nicht am Apollo', 'Mikrofone und Einstellungen nur durch den Engineer', 'Persönliche Gegenstände des Betreibers nicht anfassen oder mitnehmen'], preis: '4,5 Credits / Std.',
+    fotos: [['s5-01', 'Arbeitsplatz mit Zaor-Tisch und Genelec-Monitoren'], ['s5-02', 'Gesangsplatz vor dem Arbeitsplatz'], ['s5-03', 'Warm Audio WA-8000 im Shockmount'], ['s5-04', 'Universal Audio Apollo x4'], ['s5-05', 'Genelec-Monitor'], ['s5-06', 'Lounge-Bereich und Arbeitsplätze'], ['s5-07', 'Rack mit Outboard'], ['s5-08', 'Deckensegel und LED-Licht']] },
   { id: 'lounge', name: 'Lounge & Eventfläche', zeile: 'Release Partys, Listening Sessions, Camps', personen: 'bis 40', flaeche: '[X] m²', merkmale: ['Großer TV', 'PlayStation 5', 'DJ-Setup', 'Küche'], ausstattung: [['Bereich', 'Lounge + Vorbereich'], ['Technik', 'TV, PS5, kleines DJ-Setup'], ['Versorgung', 'Küche, WC'], ['Getränke', 'nur über CloudStudios']], regeln: ['Keine eigenen Getränke', 'Bei Events ist das Team vor Ort'], preis: 'nur als Veranstaltung' }
 ];
 const RAUM = Object.fromEntries(RAEUME.map((r) => [r.id, r]));
@@ -291,7 +293,7 @@ function s5Formular(f) {
     <div class="mono" style="color:#E2D6FF">PREMIUM · NUR MIT FREIGABE</div><b style="display:block;margin-top:4px;font-size:17px">Bewerbung für BlackClouds Studio 5</b>
     <div class="hinweis" style="margin-top:4px">Studio 5 ist etablierten Künstlerinnen und Künstlern vorbehalten. BlackClouds entscheidet persönlich. Wer einmal dauerhaft freigegeben ist, bucht danach selbst.</div>
     <form id="f-s5" class="liste" style="margin-top:12px;gap:10px">
-      <div class="raster" style="grid-template-columns:repeat(2,minmax(0,1fr))"><label>Beginn<select name="start">${STARTS.map((h) => `<option value="${h}" ${h === f.start ? 'selected' : ''}>${HM(h)}</option>`).join('')}</select></label><label>Stunden<select name="std">${[2, 3, 4, 5, 6, 8, 10].map((h) => `<option ${h === f.std ? 'selected' : ''}>${h}</option>`).join('')}</select></label></div>
+      <div class="raster" style="grid-template-columns:repeat(2,minmax(0,1fr))"><label>Beginn${zeitWahl(f.start, 'name="starth"', 'name="startm"')}</label><label>Stunden<select name="std">${[2, 3, 4, 5, 6, 8, 10].map((h) => `<option ${h === f.std ? 'selected' : ''}>${h}</option>`).join('')}</select></label></div>
       <label>Künstlername<input name="kuenstler" required value="${esc(alt?.kuenstler || '')}" style="min-height:48px"></label>
       <label>Link (Spotify, Instagram oder YouTube)<input name="link" required value="${esc(alt?.link || '')}" style="min-height:48px"></label>
       <label>Monatliche Hörer (Spotify)${sel('hoerer', HOERER, alt?.hoerer ?? 0)}</label>
@@ -679,7 +681,7 @@ function intern() {
       <input type="hidden" name="art" value="${art}">
       ${art !== 'event' ? `<label>Raum<select name="studio">${STUDIOS.filter((x) => x.id !== 'lounge').map((x) => `<option value="${x.id}">${x.name}</option>`).join('')}</select></label>` : '<input type="hidden" name="studio" value="s1">'}
       <label>Tag<select name="tag">${TAGE.map((t, i) => `<option value="${i}" ${i === S.tag ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
-      <label>Beginn<select name="start">${STARTS.map((h) => `<option value="${h}" ${h === 14 ? 'selected' : ''}>${HM(h)}</option>`).join('')}</select></label>
+      <label>Beginn${zeitWahl(14, 'name="starth"', 'name="startm"')}</label>
       <label>Stunden<input name="std" type="number" min="1" max="16" value="4"></label>${art === 'walkin' ? '<label>Preis brutto (€)<input name="preis" type="number" step="0.01" min="0" inputmode="decimal" placeholder="lt. Preisliste"></label><label>Angebot (AN-CS-…)<input name="angebot" placeholder="optional"></label>' : ''}
       ${art === 'credits' ? `<label style="grid-column:1/-1">Kunde<select name="kunde">${Object.entries(S.kunden).map(([k, v]) => `<option value="${k}">${v.name} · ${v.kn} · ${fmt(guthaben(k))} Credits</option>`).join('')}</select></label>` : `${art === 'walkin' ? '<label style="grid-column:1/-1">Kundennummer (falls vorhanden)<input name="kn" placeholder="KN-0xx" autocomplete="off"></label>' : ''}<label style="grid-column:1/-1">${art === 'walkin' ? 'Name' : art === 'event' ? 'Veranstaltung / Kunde' : 'Grund'}<input name="name" placeholder="${art === 'walkin' ? 'z. B. Walk-In Kai' : art === 'event' ? 'z. B. Release Party KN-104' : 'z. B. Reinigung'}" autocomplete="off"></label>`}
       <button class="primaer" type="submit" style="grid-column:1/-1;min-height:52px">${art === 'walkin' ? 'Anfrage eintragen (grün)' : art === 'credits' ? 'Buchen und Credits abziehen' : art === 'event' ? 'Lounge + Studio 1 sperren (rot)' : 'Blockieren (grau)'}</button>
@@ -840,7 +842,7 @@ function kunde() {
     <div class="karte" style="margin-top:10px;padding:10px">${kalenderHTML('ftag', { studios: [f.studio], sicht: 'kunde', schmal: true })}</div>
     ${!selbstBuchbar(f.studio, S.kunde) ? `${s5Formular(f)}` : `
     <div class="raster" style="grid-template-columns:repeat(2,minmax(0,1fr));margin-top:10px">
-      <label>Beginn<select data-fstart>${STARTS.map((h) => `<option value="${h}" ${h === f.start ? 'selected' : ''}>${HM(h)}</option>`).join('')}</select></label>
+      <label>Beginn${zeitWahl(f.start, 'data-fstart', 'data-fmin')}</label>
       <label>Stunden<select data-fstd>${[2, 3, 4, 5, 6, 7, 8, 10, 12].map((h) => `<option ${h === f.std ? 'selected' : ''}>${h}</option>`).join('')}</select></label>
     </div>
     <div class="mono" style="margin-top:10px">EXTRAS · TLM 102 IMMER INKLUSIVE</div>
@@ -1324,14 +1326,15 @@ document.addEventListener('change', (e) => {
   if (t.matches('[data-ecamp]')) { S.eform.camp = +t.value; render(); }
   if (t.matches('[data-egaeste]')) { S.eform.gaeste = Math.max(1, +t.value || 1); render(); }
   if (t.matches('[data-enotiz]')) { S.eform.notiz = t.value; }
-  if (t.matches('[data-fstart]')) { S.form.start = +t.value; render(); }
+  if (t.matches('[data-fstart]')) { const alt = S.form.start; S.form.start = +t.value + (alt - Math.floor(alt + 1e-9)); render(); }
+  if (t.matches('[data-fmin]')) { S.form.start = Math.floor(S.form.start + 1e-9) + +t.value / 60; render(); }
   if (t.matches('[data-fstd]')) { S.form.std = +t.value; render(); }
 });
 document.addEventListener('submit', (e) => {
   e.preventDefault();
   const f = new FormData(e.target), g = (k) => f.get(k);
   if (e.target.id === 'f-intern') {
-    const art = g('art'), studio = g('studio'), tag = +g('tag'), start = +g('start'), std = +g('std'), name = String(g('name') || '').trim();
+    const art = g('art'), studio = g('studio'), tag = +g('tag'), start = +g('starth') + +g('startm') / 60, std = +g('std'), name = String(g('name') || '').trim();
     let fehler = null;
     if (art === 'walkin') {
       if (!name) fehler = 'Bitte Namen eintragen.';
@@ -1357,7 +1360,7 @@ document.addEventListener('submit', (e) => {
     log(S.kunden[S.kunde].name, `Gutschein ${code} eingelöst (${gs.credits} Credits)`); toast(`${gs.credits} Credits gutgeschrieben, gültig für Studio 1.`); return;
   }
   if (e.target.id === 'f-s5') {
-    const fm = S.form, start = +g('start'), std = +g('std');
+    const fm = S.form, start = +g('starth') + +g('startm') / 60, std = +g('std');
     const bew = { kuenstler: String(g('kuenstler')).trim(), link: String(g('link')).trim(), hoerer: +g('hoerer'), releases: +g('releases'), label: String(g('label') || '').trim(), projekt: String(g('projekt')).trim(), engineer: !!g('engineer'), regeln: !!g('regeln') };
     S.bewerbungen[S.kunde] = bew;
     S.anfragen.push({ id: neueId(), art: 's5', kunde: S.kunde, text: `Studio 5: ${TAGE[fm.tag]}, ${H(start)}–${H(start + std)} Uhr · ${bew.projekt}`, status: 'offen', tag: fm.tag, start, std, bew });

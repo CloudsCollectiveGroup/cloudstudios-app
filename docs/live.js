@@ -90,8 +90,8 @@
 
     // Buchungen
     S.buchungen = d.buchungen.map((b) => {
-      const beginn = new Date(b.beginn), dauer = Math.round((new Date(b.ende) - beginn) / 9e5) / 4;
-      let tag = tagVon(beginn), von = Math.round(stdVon(beginn) * 4) / 4;
+      const beginn = new Date(b.beginn), dauer = Math.round((new Date(b.ende) - beginn) / 6e4) / 60;
+      let tag = tagVon(beginn), von = Math.round(stdVon(beginn) * 60) / 60;
       if (von < NACHT) { tag -= 1; von += 24; }
       const x = { id: b.id, studio: b.studio, tag, von, bis: von + dauer, status: b.status, kunde: b.kunde || null, credits: +b.credits || 0, extras: [],
         erstattet: !!b.erstattet, grund: b.grund || null, partner: b.partner || null, gruppe: b.gruppe || null, gast: b.gast || null, kn: b.kn || null,
@@ -524,7 +524,7 @@
     if (knopf) knopf.disabled = true;
     try {
       if (f.id === 'f-intern') {
-        const art = g('art'), studio = g('studio'), tag = +g('tag'), start = +g('start'), std = +g('std'), name = String(g('name') || '').trim();
+        const art = g('art'), studio = g('studio'), tag = +g('tag'), start = +g('starth') + +g('startm') / 60, std = +g('std'), name = String(g('name') || '').trim();
         const msg = (text, gut) => C.meldung('f-intern-msg', text, gut);
         try {
           if (art === 'walkin') {
@@ -541,7 +541,7 @@
         return;
       }
       if (f.id === 'f-s5') {
-        const fm = S.form, start = +g('start'), std = +g('std');
+        const fm = S.form, start = +g('starth') + +g('startm') / 60, std = +g('std');
         await nach(() => rpc('bewerbung_senden', { p_start: zeitpunkt(fm.tag, start), p_stunden: std, p_kuenstler: String(g('kuenstler')).trim(), p_link: String(g('link')).trim(),
           p_hoerer: +g('hoerer'), p_releases: +g('releases'), p_label: String(g('label') || '').trim(), p_projekt: String(g('projekt')).trim(), p_engineer: !!g('engineer'), p_regeln: !!g('regeln') }), 'Bewerbung gesendet. BlackClouds entscheidet, wir melden uns.');
         return;

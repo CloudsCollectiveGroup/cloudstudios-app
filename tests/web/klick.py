@@ -38,7 +38,7 @@ with sync_playwright() as p:
     # Walk-In eintragen
     pg.query_selector('[data-itab="eintragen"]').click(); pg.wait_for_timeout(300)
     pg.fill('#f-intern input[name=name]', 'Walk-In Test'); pg.fill('#f-intern input[name=preis]', '60')
-    pg.select_option('#f-intern select[name=tag]', '12'); pg.select_option('#f-intern select[name=start]', '8')
+    pg.select_option('#f-intern select[name=tag]', '12'); pg.select_option('#f-intern select[name=starth]', '8'); pg.select_option('#f-intern select[name=startm]', '0')
     pg.click('#f-intern [type=submit]'); pg.wait_for_timeout(1200)
     check('Walk-In eingetragen', 'Eingetragen' in pg.inner_text('#f-intern-msg'), pg.inner_text('#f-intern-msg'))
     c = db.cursor(); c.execute("select count(*) from buchungen where gast_name='Walk-In Test' and preis_brutto=60"); check('…in der Datenbank', c.fetchone()[0] == 1)
