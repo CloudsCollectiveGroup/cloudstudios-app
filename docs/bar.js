@@ -26,12 +26,14 @@
   const STATUS = { offen: ['in Arbeit', '#F4C430'], serviert: ['serviert', '#7FE0AE'], storniert: ['storniert', '#FF8A8D'] };
 
   // ---------- Kunde ----------
+  // Im Team-Konto (Admin-Vorschau) nur die Bestellungen des angesehenen Kontos zeigen
+  const eigene = () => (B.daten?.bestellungen || []).filter((b) => !B.daten.team || b.kunde === S.kunde);
   function startKarte() {
-    if (!B.daten || B.daten.team) return '';
+    if (!B.daten) return '';
     if (offen()) return `<button data-ktab="bar" class="karte" style="margin-top:12px;display:block;width:100%;text-align:left;border-color:rgba(127,224,174,.55);background:linear-gradient(135deg,rgba(52,199,123,.18),rgba(167,123,255,.12))">
       <div class="mono" style="color:#7FE0AE">● LIQUIDCLOUDS BAR GEÖFFNET</div><b style="font-size:17px;display:block;margin-top:2px">In der Küche ist Betrieb.</b>
       <span class="hinweis">Kaffee, Mocktails, Cocktails von LiquidClouds – jetzt bestellen ›</span></button>`;
-    const d = deckelOffen().reduce((a, b) => a + +b.summe, 0);
+    const d = deckelOffen(B.daten.team ? S.kunde || '-' : null).reduce((a, b) => a + +b.summe, 0);
     return `<button data-ktab="bar" class="karte zeile" style="margin-top:12px;width:100%;text-align:left;padding:10px 14px"><span><b>LiquidClouds Bar</b><br><span class="hinweis">Getränkekarte · gerade geschlossen${d ? ' · Deckel ' + eur(d) : ''}</span></span><span class="hinweis">›</span></button>`;
   }
 
@@ -82,7 +84,7 @@
       </div>`; };
     const katTitel = (k) => /^Signature /.test(k) ? `<small>LIQUIDCLOUDS</small>Signature ${esc(k.replace(/^Signature /, ''))}` : esc(k);
     const korb = korbListe(), anzahl = korb.reduce((x, p) => x + p.n, 0), summe = korb.reduce((x, p) => x + p.a.preis * p.n, 0);
-    const meine = (B.daten.bestellungen || []).slice(0, 8), dSumme = deckelOffen().reduce((a, b) => a + +b.summe, 0);
+    const meine = eigene().slice(0, 8), dSumme = deckelOffen(B.daten.team ? S.kunde || '-' : null).reduce((a, b) => a + +b.summe, 0);
     return `<div class="lc">
       <div class="lc-kopf"><img class="lc-logo" src="bilder/lc-logo.png" alt="LiquidClouds">
         <h2>LiquidClouds Bar</h2><div class="lc-unter">IM CLOUDSTUDIOS</div>
