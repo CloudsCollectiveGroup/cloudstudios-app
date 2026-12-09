@@ -288,7 +288,7 @@
     art === 'paket' ? !k.mitglied && !k.label : art === 'mitglied' ? !!k.mitglied : (art === 'artist' || art === 'producer') ? !!k.label : false));
   function vorschauAnwenden() {
     const v = VS.aktiv; if (!v) return;
-    if (v.art.startsWith('p:')) { S.sicht = 'partner'; S.partner = v.art.slice(2); S.pTab = S.pTab || 'uebersicht'; return; }
+    if (v.art.startsWith('p:')) { S.sicht = 'partner'; S.partner = v.art.slice(2); S.pTab = S.pTab || 'uebersicht'; S.vorschauNutzer = v.konto || null; return; }
     if (!v.konto || !S.kunden[v.konto]) {
       v.konto = '__vorschau';
       S.kunden.__vorschau = { name: 'Beispielkonto', kn: 'KN - 000', mail: '', tel: '—', status: 'Freigegeben', seit: '', notiz: '',
@@ -326,7 +326,7 @@
       </div></div>`;
   }
   function vorschauEnde() {
-    VS.aktiv = null; VS.offen = false; delete S.kunden.__vorschau;
+    VS.aktiv = null; VS.offen = false; delete S.kunden.__vorschau; S.vorschauNutzer = null;
     S.sicht = 'intern'; S.labelBucher = !!ICH.label_bucher;
     vorschauPanel(); vorschauBanner(); C.render(); leiste();
   }

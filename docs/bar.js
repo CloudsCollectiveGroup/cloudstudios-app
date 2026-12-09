@@ -19,12 +19,14 @@
   }
   const offen = () => !!B.daten?.offen;
   // Getränkeschrank: Bar zu, aber freigeschaltete Personen buchen Genommenes selbst nach (Vorschau: Konto des Kunden)
-  const schrank = () => !offen() && (fremd() ? (B.daten.schrank_nutzer || []).includes(S.kunde) || !!(S.kunden[S.kunde] || {}).label : !!B.daten?.schrank);
+  const schrank = () => !offen() && (fremd() ? (B.daten.schrank_nutzer || []).includes(ziel()) || !!(S.kunden[ziel()] || {}).label : !!B.daten?.schrank);
   // Deckel nur mit Freigabe durch den Admin (in der Admin-Vorschau: Freigabe des angesehenen Kontos)
-  const fremd = () => !!B.daten?.team && !B.selbst; // Team sieht ein Kundenkonto (Vorschau/Akte)
-  const deckelOk = () => fremd() ? (B.daten.deckel_kunden || []).includes(S.kunde) : !!B.daten?.deckel_erlaubt;
-  const rabatt = () => +(fremd() ? (B.daten.rabatte || {})[S.kunde] || 0 : B.daten?.rabatt || 0);
-  const limit = () => { const v = fremd() ? (B.daten.deckel_limits || {})[S.kunde] : B.daten?.deckel_limit; return v == null ? null : +v; };
+  // Für wen wird angezeigt? Eigenes Konto, Kunde in der Vorschau/Akte oder Partner-Person in der Vorschau
+  const ziel = () => !B.daten?.team ? B.daten?.ich : B.selbst ? (S.sicht === 'partner' && S.vorschauNutzer ? S.vorschauNutzer : B.daten.ich) : S.kunde;
+  const fremd = () => !!B.daten?.team && ziel() !== B.daten.ich;
+  const deckelOk = () => fremd() ? (B.daten.deckel_kunden || []).includes(ziel()) : !!B.daten?.deckel_erlaubt;
+  const rabatt = () => +(fremd() ? (B.daten.rabatte || {})[ziel()] || 0 : B.daten?.rabatt || 0);
+  const limit = () => { const v = fremd() ? (B.daten.deckel_limits || {})[ziel()] : B.daten?.deckel_limit; return v == null ? null : +v; };
   const MONATE = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
   // Digitaler Bierdeckel: laufender Betrag, Striche je Getränk, Limit-Balken, ältere Monate separat
   function zettel(liste, summe) {
@@ -52,7 +54,7 @@
 
   // ---------- Kunde ----------
   // Im Team-Konto (Admin-Vorschau) nur die Bestellungen des angesehenen Kontos zeigen
-  const eigene = () => (B.daten?.bestellungen || []).filter((b) => !B.daten.team || b.kunde === (B.selbst ? B.daten.ich : S.kunde));
+  const eigene = () => (B.daten?.bestellungen || []).filter((b) => !B.daten.team || b.kunde === ziel());
   function startKarte() {
     if (!B.daten) return '';
     if (offen()) return `<button data-ktab="bar" class="karte" style="margin-top:12px;display:block;width:100%;text-align:left;border-color:rgba(127,224,174,.55);background:linear-gradient(135deg,rgba(52,199,123,.18),rgba(167,123,255,.12))">
@@ -161,7 +163,7 @@
       </div>`; };
     const katTitel = (k) => /^Signature /.test(k) ? `<small>LIQUIDCLOUDS</small>Signature ${esc(k.replace(/^Signature /, ''))}` : esc(k);
     const korb = korbListe(), anzahl = korb.reduce((x, p) => x + p.n, 0), summe = mitRabatt(korb.reduce((x, p) => x + p.a.preis * p.n, 0));
-    const meine = eigene().slice(0, 8), dSumme = deckelOffen(B.daten.team ? (B.selbst ? B.daten.ich : S.kunde || '-') : null).reduce((a, b) => a + +b.summe, 0);
+    const meine = eigene().slice(0, 8), dSumme = deckelOffen(B.daten.team ? ziel() || '-' : null).reduce((a, b) => a + +b.summe, 0);
     return `<div class="lc">
       <div class="lc-kopf"><img class="lc-logo" src="bilder/lc-logo.png" alt="LiquidClouds">
         <h2>LiquidClouds Bar</h2><div class="lc-unter">IM CLOUDSTUDIOS</div>
@@ -171,7 +173,7 @@
       ${kats.map((k) => { const L = artikel().filter((a) => a.kategorie === k), auf2 = !!B.kat[k], n = L.reduce((x, a) => x + (B.korb[a.id] || 0), 0), ab = Math.min(...L.map((a) => +a.preis));
         return `<button class="lc-katkopf ${auf2 ? 'auf' : ''}" data-bar-kat="${esc(k)}" aria-expanded="${auf2}"><span class="lc-kat">${katTitel(k)}</span><span class="lc-katinfo">${n ? `<b>${n}</b> · ` : ''}ab ${eur(ab)}<span class="pfeil">⌄</span></span></button>${auf2 ? `<div class="lc-katliste">${L.map(zeile).join('')}</div>` : ''}`; }).join('')}
       <div class="lc-kat" style="font-size:20px;margin-top:30px">${deckelOk() || dSumme ? 'Deckel &amp; Bestellungen' : 'Meine Bestellungen'}</div>
-      ${deckelOk() || dSumme ? zettel(deckelOffen(B.daten.team ? (B.selbst ? B.daten.ich : S.kunde || '-') : null), dSumme) : '<div class="lc-zut" style="padding:6px 0">Du zahlst bar, wenn wir dein Getränk bringen.</div>'}
+      ${deckelOk() || dSumme ? zettel(deckelOffen(B.daten.team ? ziel() || '-' : null), dSumme) : '<div class="lc-zut" style="padding:6px 0">Du zahlst bar, wenn wir dein Getränk bringen.</div>'}
       ${meine.map((b) => `<div class="lc-zeile" style="align-items:flex-start"><div style="flex:1;min-width:0"><div style="font-size:13px;color:#f2f2f4">${esc(posText(b))}</div><div class="lc-zut">${zeit(b.am)} · ${b.zahlart === 'deckel' ? 'Deckel' : b.zahlart === 'einladung' ? 'Einladung' : 'bar'}${b.bezahlt ? ' · bezahlt' : ''}</div></div><div style="text-align:right"><div class="lc-preis">${eur(b.summe)}</div><div class="lc-zut" style="color:${STATUS[b.status][1]}">${STATUS[b.status][0]}</div>${b.status === 'offen' ? `<button data-bar-storno="${b.id}" style="min-height:28px;font-size:11px;margin-top:4px;padding:0 8px">Stornieren</button>` : ''}</div></div>`).join('')}
       <div class="lc-hinweis" style="margin-top:16px;text-align:center">Getränke von LiquidClouds UG (haftungsbeschränkt) · Alkohol nur ab 18</div>
     </div>
@@ -187,7 +189,7 @@
       </div>
       ${rabatt() ? `<div class="zeile" style="margin-top:8px;color:#C9BEFF"><span>Rabatt ${rabatt()} %</span><span>inklusive</span></div>` : ''}<div class="zeile" style="margin-top:12px"><b style="font-size:16px">Summe</b><b style="font-size:18px;color:#C9BEFF">${eur(summe)}</b></div>
       <div class="mono" style="margin-top:14px">WIE MÖCHTEST DU ZAHLEN?</div>
-      <div class="liste" style="margin-top:6px;gap:6px">${[...(deckelOk() ? [['deckel', 'Auf meinen Deckel', 'Kommt auf deinen Zettel. Abrechnung zum Monatsende per Rechnung von LiquidClouds.' + (limit() ? ' Noch frei: ' + eur(Math.max(0, limit() - deckelOffen(B.daten.team ? (B.selbst ? B.daten.ich : S.kunde || '-') : null).reduce((a, b) => a + +b.summe, 0))) + '.' : '')]] : []), ['sofort', 'Sofort bar zahlen', 'Du zahlst in bar, wenn wir das Getränk bringen. Karte geht leider nicht.'], ...(B.selbst && B.daten.admin && S.sicht === 'intern' ? [['einladung', '🥂 Einladung · aufs Haus', 'Für Gespräche und Gäste im Studio. Wird als Bewirtung erfasst, nicht berechnet. Gast gern unter „Wunsch“ eintragen.']] : [])].map(([id, l, h]) => `<button data-bar-zahlart="${id}" class="${zahlart() === id ? 'aktiv' : ''}" style="text-align:left;justify-content:flex-start;padding:10px 14px;min-height:56px;display:block"><b>${l}</b><br><span style="font-size:12px;opacity:.8;font-weight:400">${h}</span></button>`).join('')}</div>
+      <div class="liste" style="margin-top:6px;gap:6px">${[...(deckelOk() ? [['deckel', 'Auf meinen Deckel', 'Kommt auf deinen Zettel. Abrechnung zum Monatsende per Rechnung von LiquidClouds.' + (limit() ? ' Noch frei: ' + eur(Math.max(0, limit() - deckelOffen(B.daten.team ? ziel() || '-' : null).reduce((a, b) => a + +b.summe, 0))) + '.' : '')]] : []), ['sofort', 'Sofort bar zahlen', 'Du zahlst in bar, wenn wir das Getränk bringen. Karte geht leider nicht.'], ...(B.selbst && B.daten.admin && !fremd() && S.sicht === 'intern' ? [['einladung', '🥂 Einladung · aufs Haus', 'Für Gespräche und Gäste im Studio. Wird als Bewirtung erfasst, nicht berechnet. Gast gern unter „Wunsch“ eintragen.']] : [])].map(([id, l, h]) => `<button data-bar-zahlart="${id}" class="${zahlart() === id ? 'aktiv' : ''}" style="text-align:left;justify-content:flex-start;padding:10px 14px;min-height:56px;display:block"><b>${l}</b><br><span style="font-size:12px;opacity:.8;font-weight:400">${h}</span></button>`).join('')}</div>
       <div class="lc-raumwahl" style="${schrank() ? 'display:none' : ''}"><div class="mono" style="margin-top:14px">WOHIN BRINGEN WIR ES?</div>
       ${B.daten.raum_jetzt ? `<div class="karte zeile" style="margin-top:6px;padding:10px 12px;border-color:rgba(140,123,255,.45)"><span>📍 <b>${esc(B.daten.raum_jetzt)}</b></span><span class="hinweis">aus deiner laufenden Session</span></div>`
         : `<label style="margin-top:6px">Raum<select data-bar-raum style="min-height:46px"><option value="">Bitte wählen</option>${RAEUME.map((r) => `<option ${B.raum === r ? 'selected' : ''}>${r}</option>`).join('')}</select></label>`}
@@ -264,7 +266,7 @@
     let el = document.getElementById('lc-overlay');
     if (!B.selbst || !B.daten) { if (el) el.remove(); return; }
     if (!el) { el = document.createElement('div'); el.id = 'lc-overlay'; el.setAttribute('data-bar-selbstzu', ''); document.body.appendChild(el); }
-    el.innerHTML = `<div class="lc-ov-innen"><button data-bar-selbstzu class="lc-ov-zu">✕ Schließen</button>${kunde()}</div>`;
+    el.innerHTML = `<div class="lc-ov-innen"><button data-bar-selbstzu class="lc-ov-zu">✕ Schließen</button>${fremd() ? `<div class="hinweis" style="margin:0 0 8px;color:#7BBDFF">Vorschau: so sieht ${esc((S.zugaenge || []).find((z) => z.id === ziel())?.name || 'dieser Zugang')} die Bar – nur ansehen.</div>` : ''}${kunde()}</div>`;
   }
   function zeigen() { C.render(); overlay(); }
   function pill() {
