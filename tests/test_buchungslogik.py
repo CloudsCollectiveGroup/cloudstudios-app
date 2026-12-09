@@ -14,7 +14,7 @@ def sh(cmd):
 
 def frische_db():
     sh(f'psql -h /tmp -p 5433 -U postgres -q -c "drop database if exists {DB}" -c "create database {DB}"')
-    for f in ("tests/00_supabase_stub.sql", "supabase/01_schema.sql", "supabase/03_app_daten.sql", "supabase/04_push.sql", "supabase/05_label.sql", "supabase/06_anfragen_erinnerung.sql", "supabase/07_label_fuer_artists.sql", "supabase/08_bonus_nur_studio1.sql", "supabase/09_label_bucher_setzen.sql"):
+    for f in ("tests/00_supabase_stub.sql", "supabase/01_schema.sql", "supabase/03_app_daten.sql", "supabase/04_push.sql", "supabase/05_label.sql", "supabase/06_anfragen_erinnerung.sql", "supabase/07_label_fuer_artists.sql", "supabase/08_bonus_nur_studio1.sql", "supabase/09_label_bucher_setzen.sql", "supabase/10_label_ab_1_stunde.sql"):
         sh(f"psql -h /tmp -p 5433 -U postgres -q -v ON_ERROR_STOP=1 -d {DB} -f {ROOT}/{f}")
 
 frische_db()
@@ -443,6 +443,11 @@ check("Producer kann die Artist-Buchung stornieren", PR.fehler("select storniere
 check("Artist bekommt Credits zurück", float(su("select coalesce(sum(posten_rest(id)),0) from credit_posten where kunde=%s and art='label'", art)[0][0]) == vor_art)
 fremd = AR.q("select credits_buchen('s1', %s, 2)", t(1, 13))[0][0]
 check("Selbst gebuchte Artist-Session kann Producer nicht stornieren", PR.fehler("select stornieren(%s)", fremd) == "KEIN_ZUGRIFF")
+
+# 10 · Clouds Records ab 1 Stunde
+f1 = AR.fehler("select credits_buchen('s1', %s, 1)", t(6, 3)); check("Label-Artist bucht 1 Stunde", f1 is None, f1)
+check("Normaler Kunde: weiter mindestens 2 Stunden", N.fehler("select credits_buchen('s1', %s, 1)", t(2, 12)) == "MINDESTENS_2_STUNDEN")
+check("Auch Label: nicht unter 1 Stunde", AR.fehler("select credits_buchen('s1', %s, 0.5)", t(2, 14)) == "MINDESTENS_1_STUNDE")
 
 # 09 · Producer-Recht per App
 neu_prod = benutzer("Amir", kn="KN - 031")

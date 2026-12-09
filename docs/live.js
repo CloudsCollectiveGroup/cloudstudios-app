@@ -38,7 +38,7 @@
   // ---------- Fehlertexte ----------
   const TEXTE = {
     KEIN_ZUGRIFF: 'Dafür fehlt Ihnen die Berechtigung.', NICHT_ANGEMELDET: 'Bitte neu anmelden.', SLOT_BELEGT: 'Dieser Zeitraum ist schon belegt.',
-    MINDESTENS_2_STUNDEN: 'Mindestens 2 Stunden.', UNGUELTIGE_DAUER: 'Bitte ganze oder halbe Stunden wählen.', VERGANGENHEIT: 'Dieser Zeitpunkt liegt in der Vergangenheit.',
+    MINDESTENS_2_STUNDEN: 'Mindestens 2 Stunden.', MINDESTENS_1_STUNDE: 'Mindestens 1 Stunde.', UNGUELTIGE_DAUER: 'Bitte ganze oder halbe Stunden wählen.', VERGANGENHEIT: 'Dieser Zeitpunkt liegt in der Vergangenheit.',
     NUR_AUF_ANFRAGE: 'Dieses Studio ist nur auf Anfrage buchbar.', NUR_VERANSTALTUNG: 'Die Lounge gibt es nur für Veranstaltungen.', STUDIO_INAKTIV: 'Dieses Studio ist gerade nicht buchbar.',
     KONTO_GESPERRT: 'Dieses Konto ist gesperrt.', KUNDE_FEHLT: 'Bitte Kunde wählen.', BEREITS_BEGONNEN: 'Die Session hat schon begonnen.', NICHT_STORNIERBAR: 'Nicht mehr stornierbar.',
     RECHNUNG_FEHLT: 'Bitte Rechnungsnummer angeben.', NICHT_ANGEFRAGT: 'Diese Anfrage ist nicht mehr offen.', REGELN_NICHT_AKZEPTIERT: 'Bitte die Regeln bestätigen.',

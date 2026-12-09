@@ -349,7 +349,8 @@ function creditsBuchen({ kunde, studio, tag, start, std, extras = [], durchTeam 
   if (!st || !st.cph) return 'Dieser Raum ist nur für Veranstaltungen.';
   if (!durchTeam && S.gesperrt.includes(kunde)) return 'Ihr Konto ist gesperrt. Bitte melden Sie sich beim Team.';
   if (!durchTeam && !selbstBuchbar(studio, kunde)) return 'NUR_AUF_ANFRAGE';
-  if (std < 2) return 'Mindestens 2 Stunden.';
+  if (std < 1) return 'Mindestens 1 Stunde.';
+  if (std < 2 && !S.kunden[kunde]?.label) return 'Mindestens 2 Stunden.';
   if (start + std > TB) return 'Die Session muss bis spätestens 08:00 Uhr morgens enden.';
   if (!seed && abs(tag, start) < JETZT) return 'Dieser Zeitpunkt liegt in der Vergangenheit.';
   if (belegt(studio, tag, start, start + std)) return 'SLOT_BELEGT';
@@ -881,7 +882,7 @@ function kunde() {
     ${!selbstBuchbar(f.studio, S.kunde) ? `${s5Formular(f)}` : `
     <div class="raster" style="grid-template-columns:repeat(2,minmax(0,1fr));margin-top:10px">
       <label>Beginn${zeitWahl(f.start, 'data-fstart', 'data-fmin')}</label>
-      <label>Stunden<select data-fstd>${[2, 3, 4, 5, 6, 7, 8, 10, 12].map((h) => `<option ${h === f.std ? 'selected' : ''}>${h}</option>`).join('')}</select></label>
+      <label>Stunden<select data-fstd>${[...(S.kunden[S.fuer || S.kunde]?.label ? [1] : []), 2, 3, 4, 5, 6, 7, 8, 10, 12].map((h) => `<option ${h === f.std ? 'selected' : ''}>${h}</option>`).join('')}</select></label>
     </div>
     <div class="mono" style="margin-top:10px">EXTRAS · TLM 102 IMMER INKLUSIVE</div>
     <div class="chips" style="margin-top:6px">${['tlm103', 'u87'].map((e) => { const weg = extraBelegt(e, f.tag, f.start, f.start + f.std); const p = mitglied ? EXTRAS[e].crMitglied : EXTRAS[e].cr; return `<button class="${f[e] && !weg ? 'aktiv' : ''}" data-fextra="${e}" ${weg ? 'disabled' : ''}>${EXTRAS[e].name} · ${weg ? 'vergeben' : p ? '+' + p + ' Cr' : 'inklusive'}</button>`; }).join('')}</div>
@@ -1490,6 +1491,6 @@ if (window.CS_CONFIG) { window.CS_LIVE = true; } else { seed(); ausHash(); }
 }
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
-<script src="live.js?v=202612091919"></script>
+<script src="live.js?v=202612091924"></script>
 </body>
 </html>
