@@ -146,7 +146,7 @@ begin
   returning id into v_id;
   select name into v_name from profiles where id = auth.uid();
   perform push_an_team('bar', 'Bar-Bestellung · ' || coalesce(v_name, 'Kunde'),
-    v_text || ' · ' || replace(to_char(v_summe, 'FM9999990.00'), '.', ',') || ' € · ' || case p_zahlart when 'deckel' then 'auf Deckel' else 'zahlt sofort' end,
+    v_text || ' · ' || replace(to_char(v_summe, 'FM9999990.00'), '.', ',') || ' € · ' || case p_zahlart when 'deckel' then 'auf Deckel' else 'zahlt sofort bar' end,
     'bar:' || v_id);
   perform log_aktion('bar_bestellen', jsonb_build_object('bestellung', v_id, 'summe', v_summe, 'zahlart', p_zahlart));
   return v_id;
