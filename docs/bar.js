@@ -11,7 +11,7 @@
   const rpc = async (name, args) => { const { data, error } = await window.CS_SB.rpc(name, args); if (error) throw error; return data; };
   const TEXT = { BAR_GESCHLOSSEN: 'Die Bar ist gerade geschlossen.', NUR_AB_18: 'Alkohol erst nach Ausweis-Check 18+. Sprich uns an der Bar an.',
     NICHTS_BESTELLT: 'Bitte etwas auswählen.', DECKEL_NICHT_FREIGEGEBEN: 'Deckel ist für dein Konto nicht freigeschaltet. Bitte sofort bar zahlen.', KEIN_ZUGRIFF: 'Dafür fehlt die Berechtigung.', SCHON_BEZAHLT: 'Schon bezahlt, Storno nicht möglich.', RECHNUNG_FEHLT: 'Bitte Rechnungsnummer angeben.' };
-  const fehler = (e) => { const m = String(e?.message || e || ''); return TEXT[m.split(':')[0]] || m || 'Fehler.'; };
+  const fehler = (e) => { const m = String(e?.message || e || ''); if (m.startsWith('DECKEL_LIMIT')) return `Dein Deckel-Limit ist erreicht. Noch frei: ${eur(+(m.split(':')[1] || 0))}. Bitte sofort bar zahlen.`; return TEXT[m.split(':')[0]] || m || 'Fehler.'; };
 
   async function laden() {
     if (!window.CS_SB) return;
@@ -22,6 +22,23 @@
   const fremd = () => !!B.daten?.team && !B.selbst; // Team sieht ein Kundenkonto (Vorschau/Akte)
   const deckelOk = () => fremd() ? (B.daten.deckel_kunden || []).includes(S.kunde) : !!B.daten?.deckel_erlaubt;
   const rabatt = () => +(fremd() ? (B.daten.rabatte || {})[S.kunde] || 0 : B.daten?.rabatt || 0);
+  const limit = () => { const v = fremd() ? (B.daten.deckel_limits || {})[S.kunde] : B.daten?.deckel_limit; return v == null ? null : +v; };
+  const MONATE = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
+  // Digitaler Bierdeckel: laufender Betrag, Striche je Getränk, Limit-Balken, ältere Monate separat
+  function zettel(liste, summe) {
+    const jetzt = new Date(), dieser = (b) => { const d = new Date(b.am); return d.getMonth() === jetzt.getMonth() && d.getFullYear() === jetzt.getFullYear(); };
+    const neu = liste.filter(dieser), alt = liste.filter((b) => !dieser(b)), sNeu = neu.reduce((a, b) => a + +b.summe, 0), sAlt = summe - sNeu;
+    const L = limit(), pz = L ? Math.min(100, Math.round(summe / L * 100)) : 0;
+    const striche = neu.flatMap((b) => b.positionen.flatMap((p) => Array.from({ length: p.menge }, () => p.name))).length;
+    return `<div class="lc-zettel">
+      <div class="zeile" style="align-items:flex-start"><span><span class="lc-zettel-titel">Mein Deckel</span><span class="lc-zut" style="display:block;margin-top:2px">${MONATE[jetzt.getMonth()]} · Rechnung von LiquidClouds zum Monatsende</span></span>
+        <span class="lc-zettel-betrag">${eur(sNeu)}</span></div>
+      <div class="lc-striche" aria-label="${striche} Getränke">${'<i></i>'.repeat(Math.min(striche, 40))}${striche > 40 ? '<b>+' + (striche - 40) + '</b>' : ''}</div>
+      ${L ? `<div class="lc-limit"><div style="width:${pz}%;${pz >= 90 ? 'background:#FF8A8D' : ''}"></div></div><div class="lc-zut" style="margin-top:4px">${eur(summe)} von ${eur(L)} Limit${pz >= 90 ? ' · fast erreicht' : ''}</div>` : ''}
+      ${neu.map((b) => `<div class="lc-zettel-zeile"><span>${esc(posText(b))}<small>${zeit(b.am)}${b.status === 'offen' ? ' · in Arbeit' : ''}</small></span><b>${eur(b.summe)}</b></div>`).join('') || '<div class="lc-zut" style="padding:8px 0">Diesen Monat noch nichts auf dem Deckel.</div>'}
+      ${sAlt > 0 ? `<div class="lc-zettel-zeile" style="color:#FFB4B6"><span>Aus Vormonaten offen<small>Rechnung kommt bzw. ist unterwegs</small></span><b>${eur(sAlt)}</b></div>` : ''}
+    </div>`;
+  }
   const mitRabatt = (n) => Math.round(n * (100 - rabatt())) / 100;
   const zahlart = () => deckelOk() ? B.zahlart : 'sofort';
   const artikel = () => B.daten?.artikel || [];
@@ -112,6 +129,17 @@
 @keyframes lcschweb{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
 @keyframes lcglow{0%,100%{opacity:.55}50%{opacity:1}}
 @media (prefers-reduced-motion:reduce){.lc-ring,.lc-ring::before,.lc-ring::after{animation:none}}
+.lc .lc-zettel{margin-top:10px;padding:16px;border-radius:18px;background:linear-gradient(160deg,rgba(140,123,255,.14),rgba(255,255,255,.03));border:1px dashed rgba(201,190,255,.45)}
+.lc .lc-zettel-titel{font-family:'Cormorant Garamond',Georgia,serif!important;font-size:22px;font-weight:600;color:#fff}
+.lc .lc-zettel-betrag{font-size:24px;font-weight:700;color:#C9BEFF;white-space:nowrap}
+.lc .lc-striche{display:flex;flex-wrap:wrap;gap:3px 6px;margin:12px 0 6px;min-height:6px}
+.lc .lc-striche i{display:block;width:3px;height:18px;border-radius:2px;background:#C9BEFF;transform:rotate(8deg);opacity:.85}
+.lc .lc-striche i:nth-child(5n){transform:rotate(-55deg) translate(-6px,-2px);margin-right:8px}
+.lc .lc-striche b{font-size:11px;color:#C9BEFF}
+.lc .lc-limit{height:6px;border-radius:3px;background:rgba(255,255,255,.1);overflow:hidden;margin-top:8px}
+.lc .lc-limit div{height:100%;background:linear-gradient(90deg,#8C7BFF,#34C77B);border-radius:3px}
+.lc .lc-zettel-zeile{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid rgba(255,255,255,.07);font-size:13px;color:#f2f2f4}
+.lc .lc-zettel-zeile small{display:block;font-size:11px;color:#a9a9b3;margin-top:2px}
 @keyframes lcpuls{0%,100%{opacity:1}50%{opacity:.35}}
 @media (min-width:820px){#lc-pill{left:auto;right:24px;transform:none;bottom:24px}}
 `;
@@ -140,8 +168,8 @@
         ${auf ? '' : '<div class="lc-hinweis" style="margin-top:10px">Sobald die Bar öffnet, siehst du es auf der Startseite und kannst hier bestellen.</div>'}</div>
       ${kats.map((k) => { const L = artikel().filter((a) => a.kategorie === k), auf2 = !!B.kat[k], n = L.reduce((x, a) => x + (B.korb[a.id] || 0), 0), ab = Math.min(...L.map((a) => +a.preis));
         return `<button class="lc-katkopf ${auf2 ? 'auf' : ''}" data-bar-kat="${esc(k)}" aria-expanded="${auf2}"><span class="lc-kat">${katTitel(k)}</span><span class="lc-katinfo">${n ? `<b>${n}</b> · ` : ''}ab ${eur(ab)}<span class="pfeil">⌄</span></span></button>${auf2 ? `<div class="lc-katliste">${L.map(zeile).join('')}</div>` : ''}`; }).join('')}
-      <div class="lc-kat" style="font-size:20px;margin-top:30px">${deckelOk() || dSumme ? 'Mein Deckel' : 'Meine Bestellungen'}</div>
-      ${deckelOk() || dSumme ? `<div class="lc-zeile"><span style="flex:1" class="lc-zut">Offen · Monatsrechnung von LiquidClouds</span><span class="lc-preis" style="color:#C9BEFF;font-weight:600">${eur(dSumme)}</span></div>` : '<div class="lc-zut" style="padding:6px 0">Du zahlst bar, wenn wir dein Getränk bringen.</div>'}
+      <div class="lc-kat" style="font-size:20px;margin-top:30px">${deckelOk() || dSumme ? 'Deckel &amp; Bestellungen' : 'Meine Bestellungen'}</div>
+      ${deckelOk() || dSumme ? zettel(deckelOffen(B.daten.team ? (B.selbst ? B.daten.ich : S.kunde || '-') : null), dSumme) : '<div class="lc-zut" style="padding:6px 0">Du zahlst bar, wenn wir dein Getränk bringen.</div>'}
       ${meine.map((b) => `<div class="lc-zeile" style="align-items:flex-start"><div style="flex:1;min-width:0"><div style="font-size:13px;color:#f2f2f4">${esc(posText(b))}</div><div class="lc-zut">${zeit(b.am)} · ${b.zahlart === 'deckel' ? 'Deckel' : 'bar'}${b.bezahlt ? ' · bezahlt' : ''}</div></div><div style="text-align:right"><div class="lc-preis">${eur(b.summe)}</div><div class="lc-zut" style="color:${STATUS[b.status][1]}">${STATUS[b.status][0]}</div>${b.status === 'offen' ? `<button data-bar-storno="${b.id}" style="min-height:28px;font-size:11px;margin-top:4px;padding:0 8px">Stornieren</button>` : ''}</div></div>`).join('')}
       <div class="lc-hinweis" style="margin-top:16px;text-align:center">Getränke von LiquidClouds UG (haftungsbeschränkt) · Alkohol nur ab 18</div>
     </div>
@@ -157,7 +185,7 @@
       </div>
       ${rabatt() ? `<div class="zeile" style="margin-top:8px;color:#C9BEFF"><span>Rabatt ${rabatt()} %</span><span>inklusive</span></div>` : ''}<div class="zeile" style="margin-top:12px"><b style="font-size:16px">Summe</b><b style="font-size:18px;color:#C9BEFF">${eur(summe)}</b></div>
       <div class="mono" style="margin-top:14px">WIE MÖCHTEST DU ZAHLEN?</div>
-      <div class="liste" style="margin-top:6px;gap:6px">${[...(deckelOk() ? [['deckel', 'Auf meinen Deckel', 'Kommt auf deinen Zettel. Abrechnung zum Monatsende per Rechnung von LiquidClouds.']] : []), ['sofort', 'Sofort bar zahlen', 'Du zahlst in bar, wenn wir das Getränk bringen. Karte geht leider nicht.']].map(([id, l, h]) => `<button data-bar-zahlart="${id}" class="${zahlart() === id ? 'aktiv' : ''}" style="text-align:left;justify-content:flex-start;padding:10px 14px;min-height:56px;display:block"><b>${l}</b><br><span style="font-size:12px;opacity:.8;font-weight:400">${h}</span></button>`).join('')}</div>
+      <div class="liste" style="margin-top:6px;gap:6px">${[...(deckelOk() ? [['deckel', 'Auf meinen Deckel', 'Kommt auf deinen Zettel. Abrechnung zum Monatsende per Rechnung von LiquidClouds.' + (limit() ? ' Noch frei: ' + eur(Math.max(0, limit() - deckelOffen(B.daten.team ? (B.selbst ? B.daten.ich : S.kunde || '-') : null).reduce((a, b) => a + +b.summe, 0))) + '.' : '')]] : []), ['sofort', 'Sofort bar zahlen', 'Du zahlst in bar, wenn wir das Getränk bringen. Karte geht leider nicht.']].map(([id, l, h]) => `<button data-bar-zahlart="${id}" class="${zahlart() === id ? 'aktiv' : ''}" style="text-align:left;justify-content:flex-start;padding:10px 14px;min-height:56px;display:block"><b>${l}</b><br><span style="font-size:12px;opacity:.8;font-weight:400">${h}</span></button>`).join('')}</div>
       <div class="mono" style="margin-top:14px">WOHIN BRINGEN WIR ES?</div>
       ${B.daten.raum_jetzt ? `<div class="karte zeile" style="margin-top:6px;padding:10px 12px;border-color:rgba(140,123,255,.45)"><span>📍 <b>${esc(B.daten.raum_jetzt)}</b></span><span class="hinweis">aus deiner laufenden Session</span></div>`
         : `<label style="margin-top:6px">Raum<select data-bar-raum style="min-height:46px"><option value="">Bitte wählen</option>${RAEUME.map((r) => `<option ${B.raum === r ? 'selected' : ''}>${r}</option>`).join('')}</select></label>`}
@@ -201,7 +229,7 @@
       <div class="liste" style="margin-top:6px">${offenL.map((b) => karte(b, `<button class="primaer" data-bar-serviert="${b.id}">Serviert</button>${b.zahlart === 'sofort' ? `<button data-bar-servbez="${b.id}">Serviert + bar kassiert</button>` : ''}<button data-bar-tstorno="${b.id}">Storno</button>`)).join('') || '<div class="karte hinweis">Nichts offen.</div>'}</div>
       ${sofortOffen.length ? `<div class="mono" style="margin-top:16px">BARZAHLUNG NOCH NICHT KASSIERT</div><div class="liste" style="margin-top:6px">${sofortOffen.map((b) => karte(b, `<button class="primaer" data-bar-bezahlt="${b.id}">Bar kassiert</button>`)).join('')}</div>` : ''}
       <div class="mono" style="margin-top:16px">DECKEL (SERVIERT, NOCH NICHT ABGERECHNET)</div>
-      <div class="liste" style="margin-top:6px">${Object.entries(deckel).map(([id, d]) => `<div class="karte zeile" style="padding:10px 12px"><span><b>${esc(d.name)}</b> <span class="hinweis">${esc(d.kn || '')} · ${d.n} ${d.n === 1 ? 'Bestellung' : 'Bestellungen'}</span></span><span class="zeile" style="gap:8px"><b>${eur(d.summe)}</b><button data-bar-abrechnen="${id}" style="min-height:36px">Abrechnen</button></span></div>`).join('') || '<div class="karte hinweis">Keine offenen Deckel.</div>'}</div>
+      <div class="liste" style="margin-top:6px">${Object.entries(deckel).sort((a, b) => b[1].summe - a[1].summe).map(([id, d]) => `<div class="karte zeile" style="padding:10px 12px"><span><b>${esc(d.name)}</b> <span class="hinweis">${esc(d.kn || '')} · ${d.n} ${d.n === 1 ? 'Bestellung' : 'Bestellungen'}</span></span><span class="zeile" style="gap:8px"><b>${eur(d.summe)}</b><button data-bar-abrechnen="${id}" style="min-height:36px">Abrechnen</button></span></div>`).join('') || '<div class="karte hinweis">Keine offenen Deckel.</div>'}</div>
       ${B.daten.admin && konten.length ? `<div class="mono" style="margin-top:18px">25 % AUF GETRÄNKE · TEAM UND PARTNER</div>
       <div class="hinweis" style="margin-top:2px">Clouds Records (Artists, Producer) bekommen die 25 % automatisch. Kunden: in der Kundenakte.</div>
       <div class="chips" style="margin-top:6px">${konten.map((k) => { const an = +(rab[k.id] || 0) > 0; return `<button data-bar-rabatt="${k.id}" data-an="${an ? '0' : '1'}" style="min-height:38px;${an ? 'border-color:rgba(140,123,255,.7);background:rgba(140,123,255,.16)' : 'opacity:.7'}">${an ? '● ' : '○ '}${esc(k.name)}</button>`; }).join('')}</div>` : ''}
@@ -216,7 +244,8 @@
     const d = deckelOffen(kundeId).reduce((a, b) => a + +b.summe, 0);
     const dOk = (B.daten.deckel_kunden || []).includes(kundeId), rOk = +((B.daten.rabatte || {})[kundeId] || 0) > 0;
     return `<div class="karte zeile" style="margin-top:12px;padding:10px 12px"><span><b>LiquidClouds Bar</b><br><span class="hinweis">Deckel offen ${eur(d)}</span></span></div>
-      <div class="karte zeile" style="margin-top:8px;padding:10px 12px"><span><b>Deckel erlaubt</b><br><span class="hinweis">${dOk ? 'Kunde darf auf Deckel bestellen (Monatsrechnung LiquidClouds)' : 'Aus: Kunde zahlt nur sofort bar'}${rOk ? ' · 25 % auf Getränke' : ''}${B.daten.admin ? '' : ' · nur Cem kann das ändern'}</span></span>${B.daten.admin ? `<button data-bar-rabatt="${kundeId}" data-an="${rOk ? '0' : '1'}" style="min-height:40px;margin-right:6px">${rOk ? '25 % aus' : '25 % Getränke'}</button><button data-bar-deckel="${kundeId}" data-an="${dOk ? '0' : '1'}" class="${dOk ? '' : 'primaer'}" style="min-height:40px">${dOk ? 'Deckel sperren' : 'Deckel freigeben'}</button>` : ''}</div>`;
+      <div class="karte zeile" style="margin-top:8px;padding:10px 12px"><span><b>Deckel erlaubt</b><br><span class="hinweis">${dOk ? 'Kunde darf auf Deckel bestellen (Monatsrechnung LiquidClouds)' : 'Aus: Kunde zahlt nur sofort bar'}${rOk ? ' · 25 % auf Getränke' : ''}${B.daten.admin ? '' : ' · nur Cem kann das ändern'}</span></span>${B.daten.admin ? `<button data-bar-rabatt="${kundeId}" data-an="${rOk ? '0' : '1'}" style="min-height:40px;margin-right:6px">${rOk ? '25 % aus' : '25 % Getränke'}</button><button data-bar-deckel="${kundeId}" data-an="${dOk ? '0' : '1'}" class="${dOk ? '' : 'primaer'}" style="min-height:40px">${dOk ? 'Deckel sperren' : 'Deckel freigeben'}</button>` : ''}</div>
+      ${dOk && B.daten.admin ? `<div class="karte zeile" style="margin-top:8px;padding:10px 12px"><span><b>Deckel-Limit</b><br><span class="hinweis">${(B.daten.deckel_limits || {})[kundeId] != null ? 'Höchstens ' + eur((B.daten.deckel_limits || {})[kundeId]) + ' offen, danach nur sofort bar' : 'Kein Limit'}</span></span><button data-bar-limit="${kundeId}" style="min-height:40px">Limit ändern</button></div>` : ''}`;
   }
 
   function overlay() {
@@ -243,7 +272,7 @@
   window.addEventListener('input', (e) => { if (e.target.matches('[data-bar-notiz]')) B.notiz = e.target.value; }, true);
   window.addEventListener('change', (e) => { if (e.target.matches('[data-bar-raum]')) B.raum = e.target.value; }, true);
   window.addEventListener('click', async (e) => {
-    const t = e.target.closest('[data-bar-korb],[data-bar-blattzu],[data-bar-tab],[data-bar-plus],[data-bar-minus],[data-bar-zahlart],[data-bar-bestellen],[data-bar-storno],[data-bar-toggle],[data-bar-serviert],[data-bar-servbez],[data-bar-tstorno],[data-bar-bezahlt],[data-bar-abrechnen],[data-bar-ab18],[data-bar-deckel],[data-bar-art],[data-bar-pill],[data-bar-rabatt],[data-bar-selbst],[data-bar-selbstzu],[data-bar-kat]');
+    const t = e.target.closest('[data-bar-korb],[data-bar-blattzu],[data-bar-tab],[data-bar-plus],[data-bar-minus],[data-bar-zahlart],[data-bar-bestellen],[data-bar-storno],[data-bar-toggle],[data-bar-serviert],[data-bar-servbez],[data-bar-tstorno],[data-bar-bezahlt],[data-bar-abrechnen],[data-bar-ab18],[data-bar-deckel],[data-bar-art],[data-bar-pill],[data-bar-rabatt],[data-bar-selbst],[data-bar-selbstzu],[data-bar-kat],[data-bar-limit]');
     if (!t) return;
     e.stopImmediatePropagation(); const d = t.dataset;
     try {
@@ -271,6 +300,7 @@
         const s = await rpc('bar_abrechnen', { p_kunde: d.barAbrechnen, p_rechnung: rn }); C.toast(`Abgerechnet: ${eur(s)} · ${rn}`); return neu();
       }
       if (d.barRabatt) { await rpc('bar_rabatt_setzen', { p_nutzer: d.barRabatt, p_prozent: d.an === '1' ? 25 : 0 }); return neu(); }
+      if (d.barLimit) { const v = prompt('Deckel-Limit in € (leer = kein Limit):', (B.daten.deckel_limits || {})[d.barLimit] ?? '50'); if (v === null) return; const n = String(v).trim() ? +String(v).replace(',', '.') : null; if (n !== null && !(n > 0)) return C.toast('Bitte einen Betrag über 0 € eingeben.'); await rpc('bar_deckel_limit_setzen', { p_kunde: d.barLimit, p_limit: n }); C.toast(n ? 'Limit ' + eur(n) + ' gesetzt.' : 'Limit entfernt.'); return neu(); }
       if (d.barKat) { B.kat[d.barKat] = !B.kat[d.barKat]; return zeigen(); }
       if ('barSelbst' in d) { B.selbst = true; B.korb = {}; return zeigen(); }
       if ('barSelbstzu' in d) { B.selbst = false; B.blatt = false; B.korb = {}; return zeigen(); }

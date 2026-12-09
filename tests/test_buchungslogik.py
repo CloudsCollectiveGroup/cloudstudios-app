@@ -14,7 +14,7 @@ def sh(cmd):
 
 def frische_db():
     sh(f'psql -h /tmp -p 5433 -U postgres -q -c "drop database if exists {DB}" -c "create database {DB}"')
-    for f in ("tests/00_supabase_stub.sql", "supabase/01_schema.sql", "supabase/03_app_daten.sql", "supabase/04_push.sql", "supabase/05_label.sql", "supabase/06_anfragen_erinnerung.sql", "supabase/07_label_fuer_artists.sql", "supabase/08_bonus_nur_studio1.sql", "supabase/09_label_bucher_setzen.sql", "supabase/10_label_ab_1_stunde.sql", "supabase/11_studio_bar.sql", "supabase/12_bar_deckel_freigabe.sql", "supabase/13_walkin_mikros_aktionen.sql", "supabase/14_label_vorteile_studiorechte.sql"):
+    for f in ("tests/00_supabase_stub.sql", "supabase/01_schema.sql", "supabase/03_app_daten.sql", "supabase/04_push.sql", "supabase/05_label.sql", "supabase/06_anfragen_erinnerung.sql", "supabase/07_label_fuer_artists.sql", "supabase/08_bonus_nur_studio1.sql", "supabase/09_label_bucher_setzen.sql", "supabase/10_label_ab_1_stunde.sql", "supabase/11_studio_bar.sql", "supabase/12_bar_deckel_freigabe.sql", "supabase/13_walkin_mikros_aktionen.sql", "supabase/14_label_vorteile_studiorechte.sql", "supabase/15_deckel_system.sql"):
         sh(f"psql -h /tmp -p 5433 -U postgres -q -v ON_ERROR_STOP=1 -d {DB} -f {ROOT}/{f}")
 
 frische_db()
@@ -569,6 +569,25 @@ check("Studio 1 weiter buchbar", WK.fehler("select credits_buchen('s1', %s, 2)",
 check("Wieder freigegeben: Studio 3 buchbar", C.fehler("select studio_recht_setzen(%s, 's3', true)", wk) is None and WK.fehler("select credits_buchen('s3', %s, 2)", t(48, 10)) is None)
 check("Studio 5 per Schalter freigeben", C.fehler("select studio_recht_setzen(%s, 's5', true)", wk) is None and su("select count(*) from freigaben where kunde=%s and studio='s5'", wk)[0][0] == 1)
 check("App kennt Sperren", WK.q("select app_zusatz()")[0][0]["studios_gesperrt"] == {wk: []})
+
+print("15. Deckel-System")
+C.q("select bar_oeffnen(true)")
+C.q("select bar_deckel_setzen(%s, true)", wk)
+check("Nur Cem setzt Deckel-Limit", T.fehler("select bar_deckel_limit_setzen(%s, 5)", wk) == "KEIN_ZUGRIFF" and C.fehler("select bar_deckel_limit_setzen(%s, 5)", wk) is None)
+su("update bar_bestellungen set bezahlt = true where kunde = %s", wk)
+check("Unter Limit: Deckel geht (2 × Espresso = 4 €)", WK.fehler("select bar_bestellen(%s::jsonb, 'deckel', null, 'Küche')", _j.dumps([{"id": "espresso", "menge": 2}])) is None)
+check("Über Limit: abgelehnt, Rest 1 €", WK.fehler("select bar_bestellen(%s::jsonb, 'deckel', null, 'Küche')", _j.dumps([{"id": "espresso", "menge": 1}])) == "DECKEL_LIMIT:1")
+check("Sofort bar geht trotzdem", WK.fehler("select bar_bestellen(%s::jsonb, 'sofort', null, 'Küche')", _j.dumps([{"id": "espresso", "menge": 1}])) is None)
+check("Ohne Limit wieder frei", C.fehler("select bar_deckel_limit_setzen(%s, null)", wk) is None and WK.fehler("select bar_bestellen(%s::jsonb, 'deckel', null, 'Küche')", _j.dumps([{"id": "espresso", "menge": 1}])) is None)
+check("bar_daten zeigt Limit", WK.q("select bar_daten()")[0][0]["deckel_limit"] is None)
+su("update bar_bestellungen set status = 'serviert', erstellt_am = date_trunc('month', now()) - interval '3 days' where kunde = %s and zahlart = 'deckel' and not bezahlt", wk)
+erster = (dt.date.today().replace(day=1) + dt.timedelta(days=32)).replace(day=1)
+su("update bar_bestellungen set erstellt_am = %s::date - interval '3 days' where kunde = %s and zahlart = 'deckel' and not bezahlt", erster, wk)
+check("Monatsinfo nur am Ersten", su("select deckel_monatsinfo(%s)", erster + dt.timedelta(days=1))[0][0] == 0)
+n1 = su("select deckel_monatsinfo(%s)", erster)[0][0]
+check("Monatsinfo am Ersten: Kunde benachrichtigt", n1 >= 1 and su("select count(*) from deckel_meldungen where kunde=%s", wk)[0][0] == 1)
+check("Monatsinfo nur einmal pro Monat", su("select deckel_monatsinfo(%s)", erster)[0][0] == 0)
+C.q("select bar_oeffnen(false)")
 
 print(f"\n{ok} bestanden, {len(fails)} fehlgeschlagen")
 if fails: print("Fehlgeschlagen:", *fails, sep="\n  - "); sys.exit(1)
