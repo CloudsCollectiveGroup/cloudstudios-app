@@ -241,3 +241,9 @@ end $$;
 revoke execute on function bar_rabatt_von(uuid), bar_rabatt_setzen(uuid, numeric), studio_recht_setzen(uuid, text, boolean) from public, anon;
 grant execute on function bar_rabatt_von(uuid), bar_rabatt_setzen(uuid, numeric), studio_recht_setzen(uuid, text, boolean),
   bar_bestellen(jsonb, text, text, text), bar_daten(), app_zusatz(timestamptz, timestamptz), mikro_preis(uuid, text) to authenticated;
+
+-- Getränkekarte: Fuze Tea in zwei Sorten (0,2 l), Stand 09.12.2026
+update bar_artikel set name = 'Fuze Tea Zitrone', zutaten = '0,2 l', preis = 3.00 where id = 'fuze-tea';
+insert into bar_artikel(id, kategorie, name, zutaten, preis, alkohol, sort)
+values ('fuze-tea-pfirsich', 'Softgetränke', 'Fuze Tea Pfirsich', '0,2 l', 3.00, false, 26)
+on conflict (id) do update set name = excluded.name, zutaten = excluded.zutaten, preis = excluded.preis, kategorie = excluded.kategorie, sort = excluded.sort;
