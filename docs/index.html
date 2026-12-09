@@ -118,7 +118,7 @@ label{font-size:12px;color:var(--leise);display:flex;flex-direction:column;gap:4
 #dev .knopf{min-height:40px;padding:0 12px;border-radius:999px;border:1px solid rgba(255,255,255,.25);color:#CFE4FF;font-size:13px;font-weight:600}
 #test .banner{position:fixed;left:10px;right:58px;top:max(10px,env(safe-area-inset-top));z-index:19;max-width:430px;padding:10px 12px;border-radius:20px;background:linear-gradient(180deg,rgba(30,50,90,.92),rgba(16,24,44,.92));backdrop-filter:blur(24px) saturate(180%);-webkit-backdrop-filter:blur(24px) saturate(180%);border:1px solid rgba(77,163,255,.55);box-shadow:0 12px 40px rgba(0,0,0,.55);font-size:14px;line-height:1.35}
 #test .blatt{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center}
-#test .blatt>div{width:min(480px,100%);max-height:88vh;overflow:auto;border-radius:28px 28px 0 0;padding:18px 16px calc(24px + env(safe-area-inset-bottom));background:linear-gradient(180deg,rgba(32,36,48,.97),rgba(14,16,22,.98));border:1px solid rgba(255,255,255,.16)}
+#test .blatt>div{width:min(480px,100%);max-height:calc(88vh - env(safe-area-inset-top));overflow:auto;border-radius:28px 28px 0 0;padding:18px 16px calc(24px + env(safe-area-inset-bottom));background:linear-gradient(180deg,rgba(32,36,48,.97),rgba(14,16,22,.98));border:1px solid rgba(255,255,255,.16)}
 .testlauf .handy{padding-top:170px!important}
 #dev .panel{width:min(290px,calc(100vw - 20px));background:linear-gradient(180deg,rgba(40,44,56,.85),rgba(20,22,30,.85));backdrop-filter:blur(30px) saturate(180%);-webkit-backdrop-filter:blur(30px) saturate(180%);border:1px solid rgba(255,255,255,.2);border-radius:22px;padding:12px;display:flex;flex-direction:column;gap:10px;box-shadow:0 20px 50px rgba(0,0,0,.6)}
 .vollbild{padding:0!important;max-width:none!important}
@@ -662,7 +662,7 @@ function akteHTML() {
   const kaeufe = S.posten.filter((p) => p.kunde === k);
   const telRoh = v.tel.replace(/\D/g, '');
   return `<div style="position:fixed;inset:0;z-index:30;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center" data-aktezu>
-    <div class="karte" style="width:min(480px,100%);border-radius:28px 28px 0 0;padding:18px 18px calc(24px + env(safe-area-inset-bottom));max-height:90vh;overflow:auto" role="dialog" aria-label="Kundenakte">
+    <div class="karte" style="width:min(480px,100%);border-radius:28px 28px 0 0;padding:18px 18px calc(24px + env(safe-area-inset-bottom));max-height:calc(90vh - env(safe-area-inset-top));overflow:auto" role="dialog" aria-label="Kundenakte">
       <div class="zeile"><div><div class="mono">KUNDENAKTE · ${v.kn}</div><h3 style="font-size:22px;margin-top:2px">${esc(v.name)}</h3></div><button data-aktezu aria-label="Schließen" style="width:44px;padding:0">✕</button></div>
       <div class="chips" style="margin-top:8px"><span class="karte" style="padding:4px 10px;border-radius:999px;font-size:12px;${v.status === 'Freigegeben' ? 'color:#7FE0AE' : 'color:#FFB37A'}">${esc(v.status)}</span>${v.mitglied ? `<span class="karte" style="padding:4px 10px;border-radius:999px;font-size:12px;color:#E2D6FF">${esc(v.mitglied)}</span>` : ''}${S.s5frei.includes(k) ? '<span class="karte" style="padding:4px 10px;border-radius:999px;font-size:12px;color:#9CCBFF">Studio 5 freigegeben</span>' : ''}<span class="karte" style="padding:4px 10px;border-radius:999px;font-size:12px">Kunde seit ${esc(v.seit)}</span>${noShows(k) ? `<span class="karte" style="padding:4px 10px;border-radius:999px;font-size:12px;color:#FF8A8D">${noShows(k)}× nicht erschienen</span>` : ''}</div>
       <div class="chips" style="margin-top:10px"><a href="tel:+${telRoh}" class="karte" style="padding:10px 14px;text-decoration:none;color:var(--ink);min-height:44px;display:flex;align-items:center">Anrufen</a><a href="https://wa.me/${telRoh}" class="karte" style="padding:10px 14px;text-decoration:none;color:var(--ink);min-height:44px;display:flex;align-items:center">WhatsApp</a><span class="hinweis" style="align-self:center">${esc(v.tel)}</span></div>
@@ -783,7 +783,7 @@ function intern() {
     ];
     const vorbei = abs(det.tag, det.bis) <= JETZT, begonnen = abs(det.tag, det.von) <= JETZT;
     return `<div style="position:fixed;inset:0;z-index:30;background:rgba(0,0,0,.5);display:flex;align-items:flex-end;justify-content:center" data-detailzu>
-      <div class="karte" style="width:min(480px,100%);border-radius:28px 28px 0 0;padding:18px 18px calc(24px + env(safe-area-inset-bottom));max-height:85vh;overflow:auto" role="dialog" aria-label="Termin-Details">
+      <div class="karte" style="width:min(480px,100%);border-radius:28px 28px 0 0;padding:18px 18px calc(24px + env(safe-area-inset-bottom));max-height:calc(85vh - env(safe-area-inset-top));overflow:auto" role="dialog" aria-label="Termin-Details">
         <div class="zeile"><div style="display:flex;gap:8px;align-items:center"><i style="width:12px;height:12px;border-radius:50%;background:var(--${farbe(det)})"></i><h3 style="font-size:20px">Termin</h3></div><button data-detailzu aria-label="Schließen" style="width:44px;padding:0">✕</button></div>
         <div style="margin-top:10px">${zeilen.map(([l, v], i) => `<div class="zeile pruef" style="padding:8px 0;${i ? 'border-top:1px solid rgba(255,255,255,.08)' : ''}"><span class="hinweis" style="font-size:13px">${l}</span><b style="text-align:right">${esc(v)}</b></div>`).join('')}</div>
         ${begonnen && !vorbei ? '<div class="hinweis" style="margin-top:10px;color:var(--gelb)">Läuft gerade.</div>' : ''}${!begonnen ? `<div class="chips" style="margin-top:12px">${det.status === 'angefragt' ? `<button class="primaer" data-zahlung="${det.id}">Zahlung bestätigen</button>` : ''}<button data-istorno="${det.id}">Stornieren</button>${det.credits && abs(det.tag, det.von) - JETZT <= 24 ? `<button data-kulanz="${det.id}">Kulanz</button>` : ''}</div>` : vorbei ? `<div class="chips" style="margin-top:12px"><span class="hinweis" style="align-self:center">Termin ist vorbei.</span>${det.kunde || det.gast ? `<button data-noshow="${det.id}" class="${det.noShow ? 'aktiv' : ''}">${det.noShow ? 'Als nicht erschienen markiert' : 'Nicht erschienen'}</button>` : ''}</div>` : ''}
@@ -1538,7 +1538,7 @@ if (window.CS_CONFIG) { window.CS_LIVE = true; } else { seed(); ausHash(); }
 }
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
-<script src="live.js?v=202612092311"></script>
-<script src="bar.js?v=202612092316"></script>
+<script src="live.js?v=202612092318"></script>
+<script src="bar.js?v=202612092321"></script>
 </body>
 </html>

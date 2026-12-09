@@ -424,7 +424,7 @@
       ? `<div class="zeile" style="gap:8px;align-items:center"><span style="color:#7FE0AE">● Auf diesem Gerät eingeschaltet</span><button data-push-aus style="margin-left:auto;min-height:36px;font-size:12px">Ausschalten</button></div>`
       : `<button class="primaer" data-push-an style="width:100%;min-height:50px">Push auf diesem Gerät einschalten</button>`;
     el.innerHTML = `<div style="position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center" data-push-zu>
-      <div class="karte" style="width:min(520px,100%);max-height:88vh;overflow:auto;border-radius:26px 26px 0 0;padding:20px 18px calc(24px + env(safe-area-inset-bottom));background:linear-gradient(180deg,rgba(22,28,44,.98),rgba(8,11,20,.99))">
+      <div class="karte" style="width:min(520px,100%);max-height:calc(88vh - env(safe-area-inset-top));overflow:auto;border-radius:26px 26px 0 0;padding:20px 18px calc(24px + env(safe-area-inset-bottom));background:linear-gradient(180deg,rgba(22,28,44,.98),rgba(8,11,20,.99))">
         <div class="zeile" style="align-items:center"><h3 style="font-size:20px;margin:0">Push-Mitteilungen</h3><button data-push-zu style="margin-left:auto;width:40px;min-height:40px;padding:0">✕</button></div>
         <div class="hinweis" style="margin:6px 0 14px">Mitteilungen direkt aufs Handy. Gilt pro Gerät; die Auswahl unten gilt für alle Ihre Geräte.</div>
         ${PUSH.laden ? '<div class="hinweis">Lädt …</div>' : kopf}

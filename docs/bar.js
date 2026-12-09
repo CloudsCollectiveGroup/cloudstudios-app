@@ -10,7 +10,7 @@
   const zeit = (iso) => new Intl.DateTimeFormat('de-DE', { timeZone: 'Europe/Berlin', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).format(new Date(iso));
   const rpc = async (name, args) => { const { data, error } = await window.CS_SB.rpc(name, args); if (error) throw error; return data; };
   const TEXT = { BAR_GESCHLOSSEN: 'Die Bar ist gerade geschlossen.', NUR_AB_18: 'Alkohol erst nach Ausweis-Check 18+. Sprich uns an der Bar an.',
-    NICHTS_BESTELLT: 'Bitte etwas auswählen.', DECKEL_NICHT_FREIGEGEBEN: 'Deckel ist für dein Konto nicht freigeschaltet. Bitte sofort bar zahlen.', KEIN_ZUGRIFF: 'Dafür fehlt die Berechtigung.', SCHON_BEZAHLT: 'Schon bezahlt, Storno nicht möglich.', RECHNUNG_FEHLT: 'Bitte Rechnungsnummer angeben.' };
+    NICHTS_BESTELLT: 'Bitte etwas auswählen.', UNGUELTIGE_ZAHLART: 'Einladung ist noch nicht freigeschaltet.', DECKEL_NICHT_FREIGEGEBEN: 'Deckel ist für dein Konto nicht freigeschaltet. Bitte sofort bar zahlen.', KEIN_ZUGRIFF: 'Dafür fehlt die Berechtigung.', SCHON_BEZAHLT: 'Schon bezahlt, Storno nicht möglich.', RECHNUNG_FEHLT: 'Bitte Rechnungsnummer angeben.' };
   const fehler = (e) => { const m = String(e?.message || e || ''); if (m.startsWith('DECKEL_LIMIT')) return `Dein Deckel-Limit ist erreicht. Noch frei: ${eur(+(m.split(':')[1] || 0))}. Bitte sofort bar zahlen.`; return TEXT[m.split(':')[0]] || m || 'Fehler.'; };
 
   async function laden() {
@@ -87,7 +87,7 @@
 .lc-korbleiste{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(max(12px,env(safe-area-inset-bottom)) + 112px);z-index:40;width:min(560px,calc(100vw - 28px));display:flex;align-items:center;gap:12px;padding:10px 10px 10px 16px;border-radius:999px;background:linear-gradient(180deg,#9A8BFF,#6E5BEF);color:#0b0716;box-shadow:0 12px 34px rgba(110,91,239,.45),inset 0 1px 0 rgba(255,255,255,.5);border:0;cursor:pointer;font-weight:700}
 .lc-korbleiste .anz{width:28px;height:28px;border-radius:50%;background:#0b0716;color:#fff;display:flex;align-items:center;justify-content:center;font-size:13px}
 .lc-blatt{position:fixed;inset:0;z-index:65;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center}
-.lc-blatt .innen{width:min(560px,100%);max-height:88vh;overflow:auto;border-radius:26px 26px 0 0;padding:20px 18px calc(24px + env(safe-area-inset-bottom));background:linear-gradient(180deg,#120d24,#050509);border:1px solid rgba(140,123,255,.3);border-bottom:0}
+.lc-blatt .innen{width:min(560px,100%);max-height:calc(88vh - env(safe-area-inset-top));overflow:auto;border-radius:26px 26px 0 0;padding:20px 18px calc(24px + env(safe-area-inset-bottom));background:linear-gradient(180deg,#120d24,#050509);border:1px solid rgba(140,123,255,.3);border-bottom:0}
 .lc-blatt button.aktiv{background:linear-gradient(180deg,#9A8BFF,#6E5BEF)!important;color:#0b0716!important;border-color:rgba(255,255,255,.45)!important;box-shadow:0 0 18px rgba(140,123,255,.35)!important}
 .lc-blatt h3{font-family:'Cormorant Garamond',Georgia,serif;font-weight:600;font-size:26px;margin:0;color:#fff}
 @media (min-width:820px){.lc-korbleiste{left:calc(50% + 60px)}}
@@ -102,12 +102,12 @@
 #lc-pill.zu{border:1px solid rgba(255,90,95,.6);box-shadow:0 0 14px rgba(255,90,95,.25)}
 #lc-pill.zu .punkt{background:#FF5A5F;box-shadow:0 0 8px #FF5A5F}
 #lc-pill.zu b{color:#FF8A8D}
-#lc-overlay{position:fixed;inset:0;z-index:60;overflow:auto;background:rgba(0,0,0,.72);padding:16px 12px 140px}
+#lc-overlay{position:fixed;inset:0;z-index:60;overflow:auto;background:rgba(0,0,0,.72);padding:calc(14px + env(safe-area-inset-top)) 12px calc(140px + env(safe-area-inset-bottom))}
 #lc-overlay .lc-ov-innen{max-width:560px;margin:0 auto}
-#lc-overlay .lc-ov-zu{display:block;margin:0 0 10px auto;min-height:40px}
-#lc-overlay{position:fixed;inset:0;z-index:60;overflow:auto;background:rgba(0,0,0,.72);padding:16px 12px 140px}
+#lc-overlay .lc-ov-zu{position:sticky;top:0;z-index:2;display:block;margin:0 0 10px auto;min-height:40px;background:rgba(10,10,14,.92);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+#lc-overlay{position:fixed;inset:0;z-index:60;overflow:auto;background:rgba(0,0,0,.72);padding:calc(14px + env(safe-area-inset-top)) 12px calc(140px + env(safe-area-inset-bottom))}
 #lc-overlay .lc-ov-innen{max-width:560px;margin:0 auto}
-#lc-overlay .lc-ov-zu{display:block;margin:0 0 10px auto;min-height:40px}
+#lc-overlay .lc-ov-zu{position:sticky;top:0;z-index:2;display:block;margin:0 0 10px auto;min-height:40px;background:rgba(10,10,14,.92);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
 .lc-dash{background:radial-gradient(120% 120% at 0% 0%,rgba(140,123,255,.22),rgba(5,5,10,.85) 60%);border:1px solid rgba(255,90,95,.45)}
 .lc-dash.auf{border-color:rgba(52,199,123,.65);box-shadow:0 0 26px rgba(52,199,123,.22)}
 .lc-dash-logo{width:64px;height:64px;border-radius:50%;flex:none;box-shadow:0 0 26px rgba(140,123,255,.45)}
@@ -233,7 +233,10 @@
       <div class="liste" style="margin-top:6px">${Object.entries(deckel).sort((a, b) => b[1].summe - a[1].summe).map(([id, d]) => `<div class="karte zeile" style="padding:10px 12px"><span><b>${esc(d.name)}</b> <span class="hinweis">${esc(d.kn || '')} · ${d.n} ${d.n === 1 ? 'Bestellung' : 'Bestellungen'}</span></span><span class="zeile" style="gap:8px"><b>${eur(d.summe)}</b><button data-bar-abrechnen="${id}" style="min-height:36px">Abrechnen</button></span></div>`).join('') || '<div class="karte hinweis">Keine offenen Deckel.</div>'}</div>
       ${B.daten.admin && konten.length ? `<div class="mono" style="margin-top:18px">25 % AUF GETRÄNKE · TEAM UND PARTNER</div>
       <div class="hinweis" style="margin-top:2px">Clouds Records (Artists, Producer) bekommen die 25 % automatisch. Kunden: in der Kundenakte.</div>
-      <div class="chips" style="margin-top:6px">${konten.map((k) => { const an = +(rab[k.id] || 0) > 0; return `<button data-bar-rabatt="${k.id}" data-an="${an ? '0' : '1'}" style="min-height:38px;${an ? 'border-color:rgba(140,123,255,.7);background:rgba(140,123,255,.16)' : 'opacity:.7'}">${an ? '● ' : '○ '}${esc(k.name)}</button>`; }).join('')}</div>` : ''}
+      <div class="chips" style="margin-top:6px">${konten.map((k) => { const an = +(rab[k.id] || 0) > 0; return `<button data-bar-rabatt="${k.id}" data-an="${an ? '0' : '1'}" style="min-height:38px;${an ? 'border-color:rgba(140,123,255,.7);background:rgba(140,123,255,.16)' : 'opacity:.7'}">${an ? '● ' : '○ '}${esc(k.name)}</button>`; }).join('')}</div>
+      <div class="mono" style="margin-top:14px">DECKEL (ZETTEL) · TEAM UND PARTNER</div>
+      <div class="hinweis" style="margin-top:2px">Wer hier an ist, kann auf Zettel bestellen und zahlt zum Monatsende. Kunden: in der Kundenakte.</div>
+      <div class="chips" style="margin-top:6px">${konten.map((k) => { const an = (B.daten.deckel_kunden || []).includes(k.id); return `<button data-bar-deckel="${k.id}" data-an="${an ? '0' : '1'}" style="min-height:38px;${an ? 'border-color:rgba(127,224,174,.7);background:rgba(52,199,123,.14)' : 'opacity:.7'}">${an ? '● ' : '○ '}${esc(k.name)}</button>`; }).join('')}</div>` : ''}
       <div class="mono" style="margin-top:18px">GETRÄNKEKARTE · VERFÜGBARKEIT</div>
       <div class="hinweis" style="margin-top:2px">Was aus ist, sehen Kunden als „gerade aus“ und können es nicht bestellen.</div>
       ${[...new Set(artikel().map((a) => a.kategorie))].map((k) => `<div class="hinweis" style="margin-top:10px;font-weight:600">${esc(k)}</div><div class="chips" style="margin-top:4px">${artikel().filter((a) => a.kategorie === k).map((a) => `<button data-bar-art="${a.id}" data-an="${a.aktiv === false ? '1' : '0'}" style="min-height:38px;${a.aktiv === false ? 'opacity:.55;text-decoration:line-through' : 'border-color:rgba(127,224,174,.55)'}">${a.aktiv === false ? '✕ ' : '● '}${esc(a.name)}</button>`).join('')}</div>`).join('')}
