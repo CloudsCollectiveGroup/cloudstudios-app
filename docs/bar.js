@@ -4,7 +4,8 @@
 (() => {
   const C = window.CS; if (!C) return;
   const S = C.S, esc = C.esc;
-  const B = { daten: null, korb: {}, zahlart: 'deckel', notiz: '', meldung: '', blatt: false };
+  const B = { daten: null, korb: {}, zahlart: 'deckel', notiz: '', meldung: '', blatt: false, raum: '' };
+  const RAEUME = ['Studio 1', 'Basement Studio 3', 'BlackClouds Studio 4', 'BlackClouds Studio 5', 'Lounge / Chill-Area', 'Küche'];
   const eur = (n) => (+n || 0).toFixed(2).replace('.', ',') + ' €';
   const zeit = (iso) => new Intl.DateTimeFormat('de-DE', { timeZone: 'Europe/Berlin', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).format(new Date(iso));
   const rpc = async (name, args) => { const { data, error } = await window.CS_SB.rpc(name, args); if (error) throw error; return data; };
@@ -106,7 +107,10 @@
       <div class="zeile" style="margin-top:12px"><b style="font-size:16px">Summe</b><b style="font-size:18px;color:#C9BEFF">${eur(summe)}</b></div>
       <div class="mono" style="margin-top:14px">WIE MÖCHTEST DU ZAHLEN?</div>
       <div class="liste" style="margin-top:6px;gap:6px">${[['deckel', 'Auf meinen Deckel', 'Kommt auf deinen Zettel. Abrechnung zum Monatsende per Rechnung von LiquidClouds.'], ['sofort', 'Sofort bar zahlen', 'Du zahlst in bar, wenn wir das Getränk bringen. Karte geht leider nicht.']].map(([id, l, h]) => `<button data-bar-zahlart="${id}" class="${B.zahlart === id ? 'aktiv' : ''}" style="text-align:left;justify-content:flex-start;padding:10px 14px;min-height:56px;display:block"><b>${l}</b><br><span style="font-size:12px;opacity:.8;font-weight:400">${h}</span></button>`).join('')}</div>
-      <label style="margin-top:12px">Wunsch (optional)<input data-bar-notiz value="${esc(B.notiz)}" placeholder="z. B. ohne Eis, Studio 1"></label>
+      <div class="mono" style="margin-top:14px">WOHIN BRINGEN WIR ES?</div>
+      ${B.daten.raum_jetzt ? `<div class="karte zeile" style="margin-top:6px;padding:10px 12px;border-color:rgba(140,123,255,.45)"><span>📍 <b>${esc(B.daten.raum_jetzt)}</b></span><span class="hinweis">aus deiner laufenden Session</span></div>`
+        : `<label style="margin-top:6px">Raum<select data-bar-raum style="min-height:46px"><option value="">Bitte wählen</option>${RAEUME.map((r) => `<option ${B.raum === r ? 'selected' : ''}>${r}</option>`).join('')}</select></label>`}
+      <label style="margin-top:12px">Wunsch (optional)<input data-bar-notiz value="${esc(B.notiz)}" placeholder="z. B. ohne Eis, wenig Zucker"></label>
       <button class="primaer" data-bar-bestellen ${korb.length ? '' : 'disabled'} style="width:100%;margin-top:14px;min-height:54px;background:linear-gradient(180deg,#9A8BFF,#6E5BEF);color:#0b0716;border-color:rgba(255,255,255,.5)">Jetzt bestellen · ${eur(summe)}</button>
       <div id="bar-msg" class="hinweis" aria-live="polite" style="margin-top:8px;text-align:center">${esc(B.meldung)}</div>
     </div></div>`;
@@ -127,7 +131,7 @@
     const offenL = alle.filter((b) => b.status === 'offen');
     const deckel = {}; deckelOffen().filter((b) => b.status === 'serviert').forEach((b) => { (deckel[b.kunde] = deckel[b.kunde] || { name: b.name, kn: b.kn, summe: 0, n: 0 }); deckel[b.kunde].summe += +b.summe; deckel[b.kunde].n++; });
     const sofortOffen = alle.filter((b) => b.zahlart === 'sofort' && b.status === 'serviert' && !b.bezahlt);
-    const karte = (b, knoepfe) => `<div class="karte" style="padding:10px 12px"><div class="zeile"><b>${esc(b.name || 'Kunde')} <span class="hinweis">${esc(b.kn || '')}</span></b><b>${eur(b.summe)}</b></div>
+    const karte = (b, knoepfe) => `<div class="karte" style="padding:10px 12px">${b.raum ? `<div class="mono" style="color:#C9BEFF">📍 ${esc(b.raum.toUpperCase())}</div>` : '<div class="mono" style="color:#FFB4B6">📍 RAUM UNBEKANNT</div>'}<div class="zeile"><b>${esc(b.name || 'Kunde')} <span class="hinweis">${esc(b.kn || '')}</span></b><b>${eur(b.summe)}</b></div>
       <div style="margin-top:2px">${esc(posText(b))}</div><div class="hinweis">${zeit(b.am)} · ${b.zahlart === 'deckel' ? 'auf Deckel' : 'zahlt sofort bar'}${b.notiz ? ' · „' + esc(b.notiz) + '“' : ''}</div>
       <div class="chips" style="margin-top:8px">${knoepfe}</div></div>`;
     return `${teamKarte()}
@@ -151,6 +155,7 @@
   // ---------- Aktionen ----------
   const neu = async () => { await laden(); C.render(); };
   window.addEventListener('input', (e) => { if (e.target.matches('[data-bar-notiz]')) B.notiz = e.target.value; }, true);
+  window.addEventListener('change', (e) => { if (e.target.matches('[data-bar-raum]')) B.raum = e.target.value; }, true);
   window.addEventListener('click', async (e) => {
     const t = e.target.closest('[data-bar-korb],[data-bar-blattzu],[data-bar-tab],[data-bar-plus],[data-bar-minus],[data-bar-zahlart],[data-bar-bestellen],[data-bar-storno],[data-bar-toggle],[data-bar-serviert],[data-bar-servbez],[data-bar-tstorno],[data-bar-bezahlt],[data-bar-abrechnen],[data-bar-ab18]');
     if (!t) return;
@@ -164,8 +169,9 @@
       if (d.barZahlart) { B.zahlart = d.barZahlart; return C.render(); }
       if ('barBestellen' in d) {
         const pos = korbListe().map((p) => ({ id: p.a.id, menge: p.n })); if (!pos.length) return;
+        if (!B.daten.raum_jetzt && !B.raum) { B.meldung = 'Bitte wähle, wohin wir bringen sollen.'; return C.render(); }
         t.disabled = true;
-        await rpc('bar_bestellen', { p_positionen: pos, p_zahlart: B.zahlart, p_notiz: B.notiz || null });
+        await rpc('bar_bestellen', { p_positionen: pos, p_zahlart: B.zahlart, p_notiz: B.notiz || null, p_raum: B.raum || null });
         B.korb = {}; B.notiz = ''; B.blatt = false; B.meldung = ''; C.toast('Bestellung ist raus – wir bringen sie dir.'); return neu();
       }
       if (d.barStorno) { if (!confirm('Bestellung stornieren?')) return; await rpc('bar_status_setzen', { p_id: +d.barStorno, p_status: 'storniert' }); C.toast('Storniert.'); return neu(); }

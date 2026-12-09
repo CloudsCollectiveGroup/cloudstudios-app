@@ -475,6 +475,11 @@ check("Kunde kann nicht selbst servieren", BK.fehler("select bar_status_setzen(%
 check("Team serviert", CEM.fehler("select bar_status_setzen(%s, 'serviert')", b1) is None)
 check("Deckel abrechnen mit Rechnungsnummer", float(CEM.q("select bar_abrechnen(%s, 'RN_051_LC')", gast)[0][0]) == 7.0)
 check("Deckel danach bezahlt", su("select bezahlt, rechnung from bar_bestellungen where id=%s", b1)[0] == (True, "RN_051_LC"))
+b3 = BK.q("select bar_bestellen(%s::jsonb, 'deckel', null, 'Küche')", _j.dumps([{"id": "tee", "menge": 1}]))[0][0]
+check("Ohne laufende Session: Raum aus der Angabe", su("select raum from bar_bestellungen where id=%s", b3)[0][0] == "Küche")
+su("insert into buchungen(studio, zeitraum, status, kunde, credits, erstellt_von) values ('s1', tstzrange(now() - interval '30 minutes', now() + interval '2 hours'), 'gebucht', %s, 0, %s)", gast, gast)
+b4 = BK.q("select bar_bestellen(%s::jsonb, 'deckel', null, 'Küche')", _j.dumps([{"id": "espresso", "menge": 1}]))[0][0]
+check("Laufende Session: Raum automatisch (Studio 1)", su("select raum from bar_bestellungen where id=%s", b4)[0][0] == su("select name from studios where id='s1'")[0][0])
 check("Team sieht alle Bestellungen", len(CEM.q("select bar_daten()")[0][0]["bestellungen"]) >= 2)
 CEM.q("select bar_oeffnen(false)")
 

@@ -34,10 +34,12 @@ create table if not exists bar_bestellungen (
   bezahlt boolean not null default false,
   rechnung text,
   notiz text,
+  raum text,
   erstellt_am timestamptz not null default now(),
   erledigt_am timestamptz,
   erledigt_von uuid references profiles(id)
 );
+alter table bar_bestellungen add column if not exists raum text;
 create index if not exists bar_bestellungen_kunde on bar_bestellungen(kunde, erstellt_am desc);
 
 alter table bar_status enable row level security;
@@ -100,12 +102,13 @@ begin
   select jsonb_build_object(
     'offen', s.offen, 'seit', s.seit,
     'ab18', coalesce((select ab18 from profiles where id = auth.uid()), false),
+    'raum_jetzt', bar_raum_jetzt(auth.uid()),
     'team', v_team,
     'artikel', coalesce((select jsonb_agg(jsonb_build_object('id', a.id, 'kategorie', a.kategorie, 'name', a.name, 'zutaten', a.zutaten,
                  'preis', a.preis, 'alkohol', a.alkohol) order by a.sort, a.name) from bar_artikel a where a.aktiv), '[]'::jsonb),
     'bestellungen', coalesce((select jsonb_agg(jsonb_build_object('id', b.id, 'kunde', b.kunde, 'name', p.name, 'kn', p.kn,
                  'positionen', b.positionen, 'summe', b.summe, 'zahlart', b.zahlart, 'status', b.status, 'bezahlt', b.bezahlt,
-                 'rechnung', b.rechnung, 'notiz', b.notiz, 'am', b.erstellt_am) order by b.erstellt_am desc)
+                 'rechnung', b.rechnung, 'notiz', b.notiz, 'raum', b.raum, 'am', b.erstellt_am) order by b.erstellt_am desc)
                from bar_bestellungen b join profiles p on p.id = b.kunde
               where (v_team or b.kunde = auth.uid())
                 and (b.erstellt_am > now() - interval '45 days' or (b.zahlart = 'deckel' and not b.bezahlt and b.status <> 'storniert'))), '[]'::jsonb),
@@ -122,9 +125,19 @@ begin
   perform log_aktion('bar_oeffnen', jsonb_build_object('offen', p_offen));
 end $$;
 
-create or replace function bar_bestellen(p_positionen jsonb, p_zahlart text, p_notiz text default null) returns bigint
+-- Raum automatisch: laufende Session des Kunden (oder eine, die er als Producer für einen Artist gebucht hat), sonst seine Angabe
+create or replace function bar_raum_jetzt(p_kunde uuid) returns text
+language sql stable security definer set search_path = public as $$
+  select s.name from buchungen b join studios s on s.id = b.studio
+   where b.status in ('gebucht','geschlossen') and b.zeitraum @> now()
+     and (b.kunde = p_kunde or b.erstellt_von = p_kunde)
+   order by (b.kunde = p_kunde) desc, lower(b.zeitraum) desc limit 1;
+$$;
+
+drop function if exists bar_bestellen(jsonb, text, text);
+create or replace function bar_bestellen(p_positionen jsonb, p_zahlart text, p_notiz text default null, p_raum text default null) returns bigint
 language plpgsql security definer set search_path = public as $$
-declare v_pos jsonb := '[]'::jsonb; v_summe numeric := 0; r record; v_art bar_artikel; v_menge int; v_id bigint; v_name text; v_text text := '';
+declare v_pos jsonb := '[]'::jsonb; v_summe numeric := 0; r record; v_art bar_artikel; v_menge int; v_id bigint; v_name text; v_text text := ''; v_raum text;
 begin
   if meine_rolle() <> 'kunde' then raise exception 'KEIN_ZUGRIFF'; end if;
   if not (select aktiv from profiles where id = auth.uid()) then raise exception 'KONTO_GESPERRT'; end if;
@@ -141,11 +154,12 @@ begin
     v_summe := v_summe + v_art.preis * v_menge;
     v_text := v_text || case when v_text = '' then '' else ', ' end || v_menge || '× ' || v_art.name;
   end loop;
-  insert into bar_bestellungen(kunde, positionen, summe, zahlart, notiz)
-  values (auth.uid(), v_pos, v_summe, p_zahlart, nullif(trim(coalesce(p_notiz, '')), ''))
+  v_raum := coalesce(bar_raum_jetzt(auth.uid()), nullif(trim(coalesce(p_raum, '')), ''));
+  insert into bar_bestellungen(kunde, positionen, summe, zahlart, notiz, raum)
+  values (auth.uid(), v_pos, v_summe, p_zahlart, nullif(trim(coalesce(p_notiz, '')), ''), v_raum)
   returning id into v_id;
   select name into v_name from profiles where id = auth.uid();
-  perform push_an_team('bar', 'Bar-Bestellung · ' || coalesce(v_name, 'Kunde'),
+  perform push_an_team('bar', 'Bar-Bestellung · ' || coalesce(v_name, 'Kunde') || coalesce(' · ' || v_raum, ''),
     v_text || ' · ' || replace(to_char(v_summe, 'FM9999990.00'), '.', ',') || ' € · ' || case p_zahlart when 'deckel' then 'auf Deckel' else 'zahlt sofort bar' end,
     'bar:' || v_id);
   perform log_aktion('bar_bestellen', jsonb_build_object('bestellung', v_id, 'summe', v_summe, 'zahlart', p_zahlart));
@@ -195,5 +209,5 @@ begin
   perform log_aktion('bar_ab18_setzen', jsonb_build_object('kunde', p_kunde, 'an', p_an));
 end $$;
 
-grant execute on function bar_daten(), bar_oeffnen(boolean), bar_bestellen(jsonb, text, text),
+grant execute on function bar_daten(), bar_oeffnen(boolean), bar_bestellen(jsonb, text, text, text), bar_raum_jetzt(uuid),
   bar_status_setzen(bigint, text, boolean), bar_abrechnen(uuid, text), bar_ab18_setzen(uuid, boolean) to authenticated;
