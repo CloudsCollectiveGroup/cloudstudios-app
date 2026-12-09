@@ -106,7 +106,7 @@
 #lc-pill.zu b{color:#FF8A8D}
 #lc-overlay{position:fixed;inset:0;z-index:60;overflow:auto;background:rgba(0,0,0,.72);padding:calc(14px + env(safe-area-inset-top)) 12px calc(140px + env(safe-area-inset-bottom))}
 #lc-overlay .lc-ov-innen{max-width:560px;margin:0 auto}
-#lc-overlay .lc-ov-zu{position:sticky;top:0;z-index:2;display:block;margin:0 0 10px auto;min-height:40px;background:rgba(10,10,14,.92);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+#lc-overlay .lc-ov-zu{position:sticky;top:0;z-index:2;display:block;margin:0 0 10px auto;min-height:40px;background:rgba(10,10,14,.96)}
 #lc-overlay{position:fixed;inset:0;z-index:60;overflow:auto;background:rgba(0,0,0,.72);padding:calc(14px + env(safe-area-inset-top)) 12px calc(140px + env(safe-area-inset-bottom))}
 #lc-overlay .lc-ov-innen{max-width:560px;margin:0 auto}
 #lc-overlay .lc-ov-zu{position:sticky;top:0;z-index:2;display:block;margin:0 0 10px auto;min-height:40px;background:rgba(10,10,14,.92);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
@@ -263,7 +263,7 @@
   function overlay() {
     let el = document.getElementById('lc-overlay');
     if (!B.selbst || !B.daten) { if (el) el.remove(); return; }
-    if (!el) { el = document.createElement('div'); el.id = 'lc-overlay'; document.body.appendChild(el); }
+    if (!el) { el = document.createElement('div'); el.id = 'lc-overlay'; el.setAttribute('data-bar-selbstzu', ''); document.body.appendChild(el); }
     el.innerHTML = `<div class="lc-ov-innen"><button data-bar-selbstzu class="lc-ov-zu">✕ Schließen</button>${kunde()}</div>`;
   }
   function zeigen() { C.render(); overlay(); }
@@ -317,7 +317,7 @@
       if (d.barLimit) { const v = prompt('Deckel-Limit in € (leer = kein Limit):', (B.daten.deckel_limits || {})[d.barLimit] ?? '50'); if (v === null) return; const n = String(v).trim() ? +String(v).replace(',', '.') : null; if (n !== null && !(n > 0)) return C.toast('Bitte einen Betrag über 0 € eingeben.'); await rpc('bar_deckel_limit_setzen', { p_kunde: d.barLimit, p_limit: n }); C.toast(n ? 'Limit ' + eur(n) + ' gesetzt.' : 'Limit entfernt.'); return neu(); }
       if (d.barKat) { B.kat[d.barKat] = !B.kat[d.barKat]; return zeigen(); }
       if ('barSelbst' in d) { B.selbst = true; B.korb = {}; return zeigen(); }
-      if ('barSelbstzu' in d) { B.selbst = false; B.blatt = false; B.korb = {}; return zeigen(); }
+      if ('barSelbstzu' in d) { if (!(e.target === t || t.tagName === 'BUTTON')) return; B.selbst = false; B.blatt = false; B.korb = {}; return zeigen(); }
       if (d.barArt) { await rpc('bar_artikel_setzen', { p_id: d.barArt, p_aktiv: d.an === '1' }); return neu(); }
       if ('barPill' in d) { if (S.sicht === 'intern') { S.iTab = 'mehr'; S.mTab = 'bar'; S.akte = null; } else if (S.sicht === 'kunde') { S.kTab = 'bar'; } else { B.selbst = true; return zeigen(); } zeigen(); window.scrollTo(0, 0); return; }
       if (d.barDeckel) { await rpc('bar_deckel_setzen', { p_kunde: d.barDeckel, p_an: d.an === '1' }); C.toast(d.an === '1' ? 'Deckel freigegeben.' : 'Deckel gesperrt.'); return neu(); }

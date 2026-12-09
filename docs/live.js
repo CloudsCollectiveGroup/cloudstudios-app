@@ -347,7 +347,7 @@
   }, true);
   // In der Vorschau: nur Blättern und Ansehen, keine Aktionen
   const VS_ERLAUBT = new Set(['aktezu', 'detailzu', 'detail', 'ansicht', 'ktag', 'kftag', 'kptag', 'ktab', 'fstudio', 'fuer', 'fextra', 'galerie', 'raumzu', 'raum', 'raumbuchen',
-    'ptab', 'etab', 'mtab', 'ikal', 'itab', 'iart', 'bmodus', 'eart', 'egetraenk', 'esnacks', 'korbplus', 'korbminus', 'zu', 'gelesen', 'liveVorschau', 'vsZu', 'vsArt', 'vsLos', 'vsEnde', 'barPlus', 'barMinus', 'barZahlart', 'barTab', 'barKorb', 'barBlattzu', 'barPill', 'wstd', 'barKat']);
+    'ptab', 'etab', 'mtab', 'ikal', 'itab', 'iart', 'bmodus', 'eart', 'egetraenk', 'esnacks', 'korbplus', 'korbminus', 'zu', 'gelesen', 'liveVorschau', 'vsZu', 'vsArt', 'vsLos', 'vsEnde', 'barPlus', 'barMinus', 'barZahlart', 'barTab', 'barKorb', 'barBlattzu', 'barPill', 'wstd', 'barKat', 'barSelbst', 'barSelbstzu']);
   window.addEventListener('click', (e) => {
     if (!VS.aktiv) return;
     const t = e.target.closest('button,[data-detail]'); if (!t) return;
