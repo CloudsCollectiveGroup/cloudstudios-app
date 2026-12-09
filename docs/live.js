@@ -440,17 +440,18 @@
       if ('problem' in d) { const txt = frage('Was ist los? Kurz beschreiben:'); if (!txt) return; await nach(() => rpc('anfrage_neu', { p_art: 'problem', p_text: txt }), 'Danke, das Team ist informiert.'); return; }
       if ('s5anfrage' in d) { const f = S.form; await nach(() => rpc('anfrage_neu', { p_art: 's5', p_text: `Studio 5: ${C.TAGE[f.tag]}, ${C.H(f.start)}–${C.H(f.start + f.std)} Uhr`, p_studio: 's5', p_daten: { datum: isoTag(f.tag), start: f.start, std: f.std } }), 'Anfrage gesendet.'); return; }
       if ('bestellen' in d) {
-        const posten = Object.entries(S.korb).filter(([, n]) => n > 0).map(([id, n]) => ({ id, n }));
+        const posten = Object.entries(S.korb).filter(([, n]) => n > 0).map(([id, n]) => ({ id, n, bonus: (C.aktionBonus ? C.aktionBonus(id) : 0) + (C.ARTIKEL[id]?.extra || 0) }));
         if (!posten.length) return;
         const summe = posten.reduce((x, p) => x + C.ARTIKEL[p.id].preis * p.n, 0);
-        await nach(() => rpc('anfrage_neu', { p_art: 'bestellung', p_text: posten.map((p) => `${p.n}× ${C.ARTIKEL[p.id].name}`).join(', ') + ' · ' + C.eur(summe), p_daten: { posten } }), 'Bestellung angefragt. Rechnung und Zahlungsdaten folgen.');
+        await nach(() => rpc('anfrage_neu', { p_art: 'bestellung', p_text: posten.map((p) => `${p.n}× ${C.ARTIKEL[p.id].name}${p.bonus ? ` (+${p.bonus * p.n} Bonus)` : ''}`).join(', ') + ' · ' + C.eur(summe), p_daten: { posten } }), 'Bestellung angefragt. Rechnung und Zahlungsdaten folgen.');
         S.korb = {}; S.widerruf = false; C.render(); return;
       }
       if (d.bestellok) {
         const a = anfrage(d.bestellok), rn = frage('Rechnungsnummer der Bestellung:', 'RN-CS-'); if (!rn || rn === 'RN-CS-') return;
         await nach(async () => {
           for (const p of a.posten) { const art = C.ARTIKEL[p.id]; if (!art) continue;
-            for (let i = 0; i < p.n; i++) await rpc('credits_aufladen', { p_kunde: a.kunde, p_art: 'paket', p_credits: art.credits, p_rechnung: rn, p_notiz: art.name }); }
+            for (let i = 0; i < p.n; i++) await rpc('credits_aufladen', { p_kunde: a.kunde, p_art: 'paket', p_credits: art.credits, p_rechnung: rn, p_notiz: art.name });
+            if (+p.bonus > 0) await rpc('credits_aufladen', { p_kunde: a.kunde, p_art: 'bonus', p_credits: +p.bonus * p.n, p_rechnung: rn, p_notiz: 'Weihnachts-Bonus · ' + art.name }); }
           await rpc('anfrage_status', { p_id: a.id, p_status: 'erledigt' });
         }, 'Ausgeführt. Credits sind gutgeschrieben.'); return;
       }

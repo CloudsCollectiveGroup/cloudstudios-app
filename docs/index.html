@@ -45,6 +45,24 @@ label{font-size:12px;color:var(--leise);display:flex;flex-direction:column;gap:4
 .karte{position:relative;background:linear-gradient(145deg,rgba(255,255,255,.13),rgba(255,255,255,.04) 55%,rgba(255,255,255,.07));border:1px solid rgba(255,255,255,.17);border-radius:22px;padding:14px 16px;backdrop-filter:blur(26px) saturate(180%);-webkit-backdrop-filter:blur(26px) saturate(180%);box-shadow:inset 0 1px 0 rgba(255,255,255,.32),inset 0 -1px 0 rgba(255,255,255,.06),0 12px 34px rgba(0,0,0,.35)}
 .raster{display:grid;gap:12px}
 .kacheln{grid-template-columns:repeat(auto-fit,minmax(160px,1fr))}
+.shopraster{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:6px}
+.sk{padding:0;overflow:hidden;display:flex;flex-direction:column;border-radius:20px}
+.sk-bild{position:relative;aspect-ratio:1/1;background:#1B2A5E;overflow:hidden}
+.sk-bild img{width:100%;height:100%;object-fit:cover;display:block}
+.sk-plus{position:absolute;left:8px;bottom:8px;background:#D7263D;color:#fff;font:700 12px/1 'Space Grotesk',sans-serif;letter-spacing:.04em;padding:6px 10px;border-radius:999px;box-shadow:0 3px 10px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.35)}
+.sk-plakat{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9%;text-align:center;padding:10%;background:radial-gradient(120% 90% at 50% 0%,#2C4592,#1B2A5E 60%,#141F47)}
+.sk-plakat i{font-style:normal;font:700 clamp(8px,2.4vw,11px)/1 'Space Grotesk',sans-serif;text-transform:uppercase;letter-spacing:.06em;border:1.5px solid rgba(255,255,255,.85);border-radius:999px;padding:5px 9px;white-space:nowrap}
+.sk-plakat b{font:700 clamp(17px,5.6vw,26px)/1 'Space Grotesk',sans-serif;text-transform:uppercase;letter-spacing:.02em;text-shadow:0 2px 0 rgba(0,0,0,.35)}
+.sk-plakat span{background:#F2C84B;color:#121A33;font:700 clamp(15px,4.8vw,22px)/1 'Space Grotesk',sans-serif;padding:9px 14px;border-radius:10px;transform:rotate(-2deg);box-shadow:0 4px 12px rgba(0,0,0,.35)}
+.sk-text{padding:10px 12px 12px;display:flex;flex-direction:column;gap:6px;flex:1}
+.sk-text b.n{font-size:14px;line-height:1.25}
+.sk-text .hinweis{font-size:12px;line-height:1.3}
+.sk-zeile{display:flex;align-items:center;gap:6px;margin-top:auto;padding-top:4px}
+.sk-zeile .p{font:700 16px/1 'Space Grotesk',sans-serif;margin-right:auto;white-space:nowrap}
+.sk-zeile button{width:40px;min-height:40px;padding:0;flex:none}
+.xmas-kopf{display:flex;align-items:center;gap:8px;margin-top:16px}
+.xmas-kopf .mono{color:#FF8A94}
+@media (min-width: 820px){.shopraster{grid-template-columns:repeat(auto-fill,minmax(210px,1fr))}}
 .zahl{font-family:'Space Grotesk';font-weight:700;font-size:clamp(24px,3vw,32px)}
 .zeile{display:flex;justify-content:space-between;gap:10px;align-items:center}
 .plan{display:flex;flex-direction:column;gap:8px}
@@ -192,12 +210,18 @@ const EVENTS = {
   camp: { name: 'Songwriter Camp', std: 10, preis: 349, plusStd: 0, max: 8, kaution: 0,
     getraenke: [['Ohne', 0], ['Soft', 15], ['Classic', 28]], studios: [['Nur Studio 1', 0, 8], ['+ Studio 3', 129, 11], ['+ Studio 3 und 4', 298, 14]] }
 };
+// Aktion Dezember 2026 (Weihnachten): sichtbar bis 31.12., „Zwischen den Jahren“ bis 02.01.
+const AKTION = { bis: Date.UTC(2027, 0, 1), zwischenBis: Date.UTC(2027, 0, 3), bonus: { p10: 5, p20: 10, p30: 15, p40: 20 } };
+const XMAS = HEUTE < AKTION.bis, XMAS_ZW = HEUTE < AKTION.zwischenBis;
 const SHOP = {
-  pakete: [{ id: 'p10', name: '10 Credits', preis: 145, credits: 10, info: '14,50 € pro Credit' }, { id: 'p20', name: '20 Credits', preis: 280, credits: 20, info: '14,00 € pro Credit' }, { id: 'p30', name: '30 Credits', preis: 415, credits: 30, info: '13,83 € pro Credit' }, { id: 'p40', name: '40 Credits', preis: 540, credits: 40, info: '13,50 € pro Credit' }],
-  gutscheine: [{ id: 'g4', name: 'Gutschein 4 Std. Studio 1', preis: 60, credits: 4, info: 'zum Verschenken · 3 Monate ab Einlösung' }, { id: 'g8', name: 'Gutschein 8 Std. Studio 1', preis: 120, credits: 8, info: 'zum Verschenken · 3 Monate ab Einlösung' }],
+  pakete: [{ id: 'p10', name: '10 Credits', preis: 145, credits: 10, info: '14,50 € pro Credit', bild: 'credits-10' }, { id: 'p20', name: '20 Credits', preis: 280, credits: 20, info: '14,00 € pro Credit', bild: 'credits-20' }, { id: 'p30', name: '30 Credits', preis: 415, credits: 30, info: '13,83 € pro Credit', bild: 'credits-30' }, { id: 'p40', name: '40 Credits', preis: 540, credits: 40, info: '13,50 € pro Credit', bild: 'credits-40' }],
+  gutscheine: [{ id: 'g4', name: 'Gutschein 4 Std. Studio 1', preis: 60, credits: 4, info: 'zum Verschenken · 3 Monate ab Einlösung', titel: '4 Stunden', etikett: 'Gutschein · Studio 1' }, { id: 'g8', name: 'Gutschein 8 Std. Studio 1', preis: 120, credits: 8, info: 'zum Verschenken · 3 Monate ab Einlösung', titel: '8 Stunden', etikett: 'Gutschein · Studio 1' }],
+  weihnachten: [{ id: 'gx6', name: 'Weihnachts-Gutschein 4 + 2 Std. Studio 1', preis: 60, credits: 4, extra: 2, info: '6 Stunden Studio 1 · nur 10,00 € pro Stunde', bild: 'xmas-gutschein' }],
   merch: [{ id: 'm1', name: 'Clouds Records Shirt' }, { id: 'm2', name: 'Clouds Records Hoodie' }, { id: 'm3', name: 'CloudStudios Cap' }]
 };
-const ARTIKEL = Object.fromEntries([...SHOP.pakete, ...SHOP.gutscheine].map((a) => [a.id, a]));
+// Bonus-Credits im Aktionszeitraum (nur Studio 1 und 3, 3 Monate gültig)
+function aktionBonus(id) { return XMAS ? (AKTION.bonus[id] || 0) : 0; }
+const ARTIKEL = Object.fromEntries([...SHOP.pakete, ...SHOP.gutscheine, ...SHOP.weihnachten].map((a) => [a.id, a]));
 const RAEUME = [
   { id: 's1', name: 'Studio 1', zeile: 'Recording und Produktion unter der Wolkendecke', personen: 'bis 5', flaeche: '17 m²', treiber: 'Apollo Twin X',
     merkmale: ['5 Plätze', 'Lounge-Ecke mit Couch', 'Wolkendecke mit Ambientlicht', 'Gesangsplatz mit Reflexionsfilter', 'Rauchfrei'],
@@ -856,16 +880,30 @@ function kunde() {
   } else if (S.kTab === 'shop') {
     const posten = Object.entries(S.korb).filter(([, n]) => n > 0).map(([id, n]) => ({ a: ARTIKEL[id], n }));
     const summe = posten.reduce((x, p) => x + p.a.preis * p.n, 0);
-    const karte = (a) => `<div class="karte zeile" style="padding:10px 12px;gap:10px;flex-wrap:nowrap"><div style="flex:1;min-width:0"><b style="display:block;line-height:1.25">${esc(a.name)}</b><div class="hinweis" style="line-height:1.3">${esc(a.info)}</div></div><div class="zeile" style="gap:6px;flex:none;flex-wrap:nowrap"><b style="white-space:nowrap">${a.preis} €</b>${S.korb[a.id] ? `<button data-korbminus="${a.id}" aria-label="Weniger" style="width:44px;padding:0">−</button><b style="min-width:14px;text-align:center">${S.korb[a.id]}</b>` : ''}<button data-korbplus="${a.id}" aria-label="${esc(a.name)} in den Warenkorb" class="${S.korb[a.id] ? '' : 'primaer'}" style="width:44px;padding:0">+</button></div></div>`;
+    const plus = (a) => aktionBonus(a.id) + (a.extra || 0);
+    const knopf = (a) => `${S.korb[a.id] ? `<button data-korbminus="${a.id}" aria-label="Weniger">−</button><b style="min-width:14px;text-align:center">${S.korb[a.id]}</b>` : ''}<button data-korbplus="${a.id}" aria-label="${esc(a.name)} in den Warenkorb" class="${S.korb[a.id] ? '' : 'primaer'}">+</button>`;
+    const bildbox = (a) => `<div class="sk-bild">${a.bild ? `<img src="bilder/shop/${a.bild}.jpg" alt="${esc(a.name)} · ${a.preis} €" loading="lazy">` : `<div class="sk-plakat" aria-hidden="true"><i>${esc(a.etikett || 'CloudStudios')}</i><b>${esc(a.titel || a.name)}</b><span>${eur(a.preis)}</span></div>`}${aktionBonus(a.id) ? `<div class="sk-plus">+${aktionBonus(a.id)} BONUS</div>` : ''}</div>`;
+    const karte = (a) => { const b = aktionBonus(a.id); const info = b ? `${fmt(a.credits + b)} Credits · ${(a.preis / (a.credits + b)).toFixed(2).replace('.', ',')} € pro Credit` : a.info;
+      return `<div class="karte sk">${bildbox(a)}<div class="sk-text"><b class="n">${esc(a.name)}${b ? ` <span style="color:#FF8A94">+ ${b}</span>` : ''}</b><div class="hinweis">${esc(info)}</div><div class="sk-zeile"><span class="p">${a.preis} €</span>${knopf(a)}</div></div></div>`; };
+    const wa = (t) => `https://wa.me/4915750093390?text=${encodeURIComponent(t)}`;
+    const infoKarte = (bild, titel, text, link) => `<div class="karte sk"><div class="sk-bild"><img src="bilder/shop/${bild}.jpg" alt="${esc(titel)}" loading="lazy"></div><div class="sk-text"><b class="n">${esc(titel)}</b><div class="hinweis">${esc(text)}</div>${link ? `<div class="sk-zeile"><a href="${link[1]}" target="_blank" rel="noopener" style="flex:1;display:flex;align-items:center;justify-content:center;min-height:40px;border-radius:14px;border:1px solid rgba(255,255,255,.2);color:inherit;text-decoration:none;font-size:12px;font-weight:600;line-height:1.2;text-align:center;padding:4px 8px;background:rgba(255,255,255,.06)">${esc(link[0])}</a></div>` : ''}</div></div>`;
+    const xmasHTML = XMAS_ZW ? `<div class="xmas-kopf"><span class="mono">WEIHNACHTEN${XMAS ? ' · NUR BIS 31.12.' : ' · ZWISCHEN DEN JAHREN'}</span></div>
+    <div class="hinweis" style="margin-top:2px">${XMAS ? 'Bonus-Credits gibt es obendrauf: gültig in Studio 1 und Basement Studio 3, 3 Monate ab Zahlung.' : 'Studio 1 vergünstigt bis 02.01.'}</div>
+    <div class="shopraster">${XMAS ? SHOP.weihnachten.map((a) => `<div class="karte sk">${bildbox(a)}<div class="sk-text"><b class="n">${esc(a.name)}</b><div class="hinweis">${esc(a.info)}</div><div class="sk-zeile"><span class="p">${a.preis} €</span>${knopf(a)}</div></div></div>`).join('') : ''}
+      ${XMAS ? infoKarte('xmas-mitglied', 'Mitgliedschaft 3 Monate −20 %', 'Tarif S oder M, Abschluss bis 31.12. Wir schicken Ihnen den Vertrag.', ['Anfragen per WhatsApp', wa('Hallo CloudStudios, ich interessiere mich für die Weihnachts-Mitgliedschaft (3 Monate −20 %).')]) : ''}
+      ${infoKarte('xmas-zwischen', 'Zwischen den Jahren', 'Studio 1 vom 24.12. bis 02.01. für 12,00 € pro Stunde statt 15,00 €.', ['Buchen per WhatsApp', wa('Hallo CloudStudios, ich möchte Studio 1 zwischen den Jahren buchen.')])}
+      ${XMAS ? infoKarte('xmas-tlm103', 'TLM 103 gratis', 'Im Dezember zu jeder Buchung inklusive. Einfach bei der Buchung dazusagen.') + infoKarte('xmas-u87', 'Neumann U87 −50 %', 'Im Dezember zum halben Preis, mit Credits 1 statt 2 Credits.') : ''}
+    </div>` : '';
     inhalt = `<h2 style="font-size:22px">Shop</h2><div class="hinweis">Credits, Gutscheine und bald Merch von Clouds Records</div>
     ${S.kunden[S.kunde]?.label ? `<div class="mono" style="margin-top:14px">CLOUDS RECORDS · LABEL-CREDITS NACHBUCHEN</div><div class="karte" style="margin-top:6px;padding:12px"><div class="hinweis">Gleiche Bedingungen wie Ihre Label-Credits: nur Studio 1, gültig bis Monatsende, verrechnet wird nur, was Sie einlösen. Cem gibt die Anfrage frei.</div><div class="chips" style="margin-top:8px">${[5, 10, 20].map((n) => `<button data-labelnach="${n}">+ ${n} Credits</button>`).join('')}</div></div>` : ''}
-    <div class="mono" style="margin-top:14px">CREDIT-PAKETE · 3 MONATE GÜLTIG</div><div class="liste" style="margin-top:6px">${SHOP.pakete.map(karte).join('')}</div>
-    <div class="mono" style="margin-top:14px">GUTSCHEINE</div><div class="liste" style="margin-top:6px">${SHOP.gutscheine.map(karte).join('')}</div>
+    ${xmasHTML}
+    <div class="mono" style="margin-top:16px">CREDIT-PAKETE · 3 MONATE GÜLTIG${XMAS ? ' · IM DEZEMBER MIT BONUS' : ''}</div><div class="shopraster">${SHOP.pakete.map(karte).join('')}</div>
+    <div class="mono" style="margin-top:16px">GUTSCHEINE</div><div class="shopraster">${SHOP.gutscheine.map(karte).join('')}</div>
     <div class="mono" style="margin-top:14px">MERCH · BALD VERFÜGBAR</div>
     <div class="raster" style="grid-template-columns:repeat(3,minmax(0,1fr));margin-top:6px">${SHOP.merch.map((m) => `<div class="karte" style="padding:10px 8px;text-align:center;display:flex;flex-direction:column;min-width:0"><div style="height:56px;border-radius:10px;background:linear-gradient(135deg,rgba(77,163,255,.18),rgba(255,255,255,.03));display:flex;align-items:center;justify-content:center"><svg width="26" height="26" viewBox="0 0 22 30" aria-hidden="true"><path d="M13 1L2 17h7l-2 12L20 12h-7l3-11z" fill="#F4C430" opacity=".8"/></svg></div><b style="display:block;font-size:clamp(10.5px,3.3vw,12px);margin-top:6px;line-height:1.25;overflow-wrap:break-word">${esc(m.name)}</b><div class="hinweis" style="font-size:11px;margin-bottom:8px">Preis folgt</div><button data-merk="${m.id}" aria-label="${esc(m.name)}: ${S.merkliste[m.id] ? 'gemerkt' : 'benachrichtigen, sobald verfügbar'}" style="width:100%;margin-top:auto;font-size:12px;padding:0 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;align-items:center;justify-content:center;gap:4px" class="${S.merkliste[m.id] ? 'aktiv' : ''}"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>${S.merkliste[m.id] ? 'Gemerkt' : 'Erinnern'}</button></div>`).join('')}</div>
     <div class="karte" style="margin-top:14px;border-color:rgba(77,163,255,.35)">
       <div class="mono">WARENKORB</div>
-      ${posten.length ? posten.map((p) => `<div class="zeile pruef" style="margin-top:4px"><span>${p.n} × ${esc(p.a.name)}</span><span style="white-space:nowrap">${eur(p.a.preis * p.n)}</span></div>`).join('') + `<div class="zeile" style="border-top:1px solid var(--rand);margin-top:6px;padding-top:6px"><b>Gesamt inkl. MwSt.</b><b style="color:var(--gelb);white-space:nowrap">${eur(summe)}</b></div>
+      ${posten.length ? posten.map((p) => `<div class="zeile pruef" style="margin-top:4px"><span>${p.n} × ${esc(p.a.name)}${plus(p.a) ? ` <span style="color:#FF8A94">+ ${fmt(plus(p.a) * p.n)} Bonus</span>` : ''}</span><span style="white-space:nowrap">${eur(p.a.preis * p.n)}</span></div>`).join('') + `<div class="zeile" style="border-top:1px solid var(--rand);margin-top:6px;padding-top:6px"><b>Gesamt inkl. MwSt.</b><b style="color:var(--gelb);white-space:nowrap">${eur(summe)}</b></div>
       <label style="flex-direction:row;align-items:flex-start;gap:10px;margin-top:10px;font-size:12px;line-height:1.45;color:#C9C9CE"><input type="checkbox" data-widerruf ${S.widerruf ? 'checked' : ''} style="min-height:22px;width:22px;flex:none;margin-top:1px"><span style="display:block;flex:1">Ich habe die <a href="#kunde">Widerrufsbelehrung</a> gelesen und stimme zu, dass CloudStudios vor Ablauf der Widerrufsfrist mit der Leistung beginnt. Mir ist bekannt, dass mein Widerrufsrecht dann vorzeitig erlischt.</span></label>
       <button class="primaer" style="width:100%;margin-top:10px;min-height:50px" data-bestellen ${S.widerruf ? '' : 'disabled'}>Bestellung anfragen</button>
       <div class="hinweis" style="margin-top:6px">Sie erhalten Rechnung und Zahlungsdaten von unserem Team. Nach Zahlungseingang werden Credits gutgeschrieben und Gutscheincodes verschickt.</div>` : '<div class="hinweis" style="margin-top:4px">Noch leer.</div>'}
@@ -1433,7 +1471,7 @@ document.addEventListener('submit', (e) => {
 function ausHash() { const h = (location.hash || '').slice(1); if (h.startsWith('partner-') && PARTNER[h.slice(8)]) { if (S.partner !== h.slice(8) || S.sicht !== 'partner') S.pTab = 'uebersicht'; S.sicht = 'partner'; S.partner = h.slice(8); } else if (['intern', 'kunde', 'partner', 'regeln'].includes(h)) S.sicht = h; render(); }
 window.addEventListener('hashchange', ausHash);
 for (let i = 0; i < 7; i++) S.codes[i] = CODES7[i];
-window.CS = { H, HM, S, render, toast, meldung, alertKarte, ST, STUDIOS, TAGE, HEUTE, TARIFE, PTYPEN, ROLLEN, PARTNER, RECHTE, EVENTS, ARTIKEL, datum, abs, fmt, eur, esc, guthaben, belegt, eventPreis };
+window.CS = { H, HM, S, render, toast, meldung, alertKarte, ST, STUDIOS, TAGE, HEUTE, TARIFE, PTYPEN, ROLLEN, PARTNER, RECHTE, EVENTS, ARTIKEL, aktionBonus, datum, abs, fmt, eur, esc, guthaben, belegt, eventPreis };
 if (window.CS_CONFIG) { window.CS_LIVE = true; } else { seed(); ausHash(); }
 }
 </script>
