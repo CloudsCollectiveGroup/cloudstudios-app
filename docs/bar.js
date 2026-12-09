@@ -4,7 +4,7 @@
 (() => {
   const C = window.CS; if (!C) return;
   const S = C.S, esc = C.esc;
-  const B = { daten: null, korb: {}, zahlart: 'sofort', notiz: '', meldung: '', blatt: false, raum: '' };
+  const B = { selbst: false, daten: null, korb: {}, zahlart: 'sofort', notiz: '', meldung: '', blatt: false, raum: '' };
   const RAEUME = ['Studio 1', 'Basement Studio 3', 'BlackClouds Studio 4', 'BlackClouds Studio 5', 'Lounge / Chill-Area', 'Küche'];
   const eur = (n) => (+n || 0).toFixed(2).replace('.', ',') + ' €';
   const zeit = (iso) => new Intl.DateTimeFormat('de-DE', { timeZone: 'Europe/Berlin', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).format(new Date(iso));
@@ -19,7 +19,10 @@
   }
   const offen = () => !!B.daten?.offen;
   // Deckel nur mit Freigabe durch den Admin (in der Admin-Vorschau: Freigabe des angesehenen Kontos)
-  const deckelOk = () => B.daten?.team ? (B.daten.deckel_kunden || []).includes(S.kunde) : !!B.daten?.deckel_erlaubt;
+  const fremd = () => !!B.daten?.team && !B.selbst; // Team sieht ein Kundenkonto (Vorschau/Akte)
+  const deckelOk = () => fremd() ? (B.daten.deckel_kunden || []).includes(S.kunde) : !!B.daten?.deckel_erlaubt;
+  const rabatt = () => +(fremd() ? (B.daten.rabatte || {})[S.kunde] || 0 : B.daten?.rabatt || 0);
+  const mitRabatt = (n) => Math.round(n * (100 - rabatt())) / 100;
   const zahlart = () => deckelOk() ? B.zahlart : 'sofort';
   const artikel = () => B.daten?.artikel || [];
   const art = (id) => artikel().find((a) => a.id === id);
@@ -30,14 +33,15 @@
 
   // ---------- Kunde ----------
   // Im Team-Konto (Admin-Vorschau) nur die Bestellungen des angesehenen Kontos zeigen
-  const eigene = () => (B.daten?.bestellungen || []).filter((b) => !B.daten.team || b.kunde === S.kunde);
+  const eigene = () => (B.daten?.bestellungen || []).filter((b) => !B.daten.team || b.kunde === (B.selbst ? B.daten.ich : S.kunde));
   function startKarte() {
     if (!B.daten) return '';
     if (offen()) return `<button data-ktab="bar" class="karte" style="margin-top:12px;display:block;width:100%;text-align:left;border-color:rgba(127,224,174,.55);background:linear-gradient(135deg,rgba(52,199,123,.18),rgba(167,123,255,.12))">
-      <div class="mono" style="color:#7FE0AE">● LIQUIDCLOUDS BAR GEÖFFNET</div><b style="font-size:17px;display:block;margin-top:2px">In der Küche ist Betrieb.</b>
-      <span class="hinweis">Kaffee, Mocktails, Cocktails von LiquidClouds – jetzt bestellen ›</span></button>`;
+      <span style="display:flex;align-items:center;gap:14px"><img src="bilder/lc-logo.png" alt="LiquidClouds" style="width:58px;height:58px;border-radius:50%;flex:none;box-shadow:0 0 22px rgba(140,123,255,.45)">
+      <span><span class="mono" style="color:#7FE0AE;display:block">● LIQUIDCLOUDS BAR GEÖFFNET</span><b style="font-size:17px;display:block;margin-top:2px">Die Bar ist offen.</b>
+      <span class="hinweis">Kaffee, Mocktails und Cocktails – direkt ins Studio. Jetzt bestellen ›</span></span></span></button>`;
     const d = deckelOffen(B.daten.team ? S.kunde || '-' : null).reduce((a, b) => a + +b.summe, 0);
-    return `<button data-ktab="bar" class="karte zeile" style="margin-top:12px;width:100%;text-align:left;padding:10px 14px"><span><b>LiquidClouds Bar</b><br><span class="hinweis">Getränkekarte · gerade geschlossen${d ? ' · Deckel ' + eur(d) : ''}</span></span><span class="hinweis">›</span></button>`;
+    return `<button data-ktab="bar" class="karte zeile" style="margin-top:12px;width:100%;text-align:left;padding:10px 14px"><span style="display:flex;align-items:center;gap:12px"><img src="bilder/lc-logo.png" alt="" style="width:40px;height:40px;border-radius:50%;flex:none;opacity:.85"><span><b>LiquidClouds Bar</b><br><span class="hinweis">Getränkekarte · gerade geschlossen${d ? ' · Deckel ' + eur(d) : ''}</span></span></span><span class="hinweis">›</span></button>`;
   }
 
   // LiquidClouds-Look (schwarz, LC-Logo, Serifen-Überschriften wie auf der Karte)
@@ -72,6 +76,8 @@
 @media (min-width:820px){.lc-korbleiste{left:calc(50% + 60px)}}
 #lc-pill{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(max(12px,env(safe-area-inset-bottom)) + 74px);z-index:35;display:flex;align-items:center;gap:8px;padding:6px 14px;min-height:30px;border-radius:999px;font-size:11.5px;letter-spacing:.02em;color:#e9e9ee;background:rgba(10,10,14,.78);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);white-space:nowrap;cursor:pointer}
 #lc-pill b{font-weight:700}
+#lc-pill{width:max-content;max-width:calc(100vw - 48px);font-size:11px;padding:5px 12px;min-height:26px;gap:6px}
+@media (max-width:430px){#lc-pill .lang{display:none}#lc-pill{font-size:10.5px}}
 #lc-pill .punkt{width:8px;height:8px;border-radius:50%}
 #lc-pill.auf{border:1px solid rgba(52,199,123,.7);box-shadow:0 0 18px rgba(52,199,123,.35)}
 #lc-pill.auf .punkt{background:#34C77B;box-shadow:0 0 10px #34C77B;animation:lcpuls 2s infinite}
@@ -79,6 +85,15 @@
 #lc-pill.zu{border:1px solid rgba(255,90,95,.6);box-shadow:0 0 14px rgba(255,90,95,.25)}
 #lc-pill.zu .punkt{background:#FF5A5F;box-shadow:0 0 8px #FF5A5F}
 #lc-pill.zu b{color:#FF8A8D}
+#lc-overlay{position:fixed;inset:0;z-index:60;overflow:auto;background:rgba(0,0,0,.72);padding:16px 12px 140px}
+#lc-overlay .lc-ov-innen{max-width:560px;margin:0 auto}
+#lc-overlay .lc-ov-zu{display:block;margin:0 0 10px auto;min-height:40px}
+#lc-overlay{position:fixed;inset:0;z-index:60;overflow:auto;background:rgba(0,0,0,.72);padding:16px 12px 140px}
+#lc-overlay .lc-ov-innen{max-width:560px;margin:0 auto}
+#lc-overlay .lc-ov-zu{display:block;margin:0 0 10px auto;min-height:40px}
+.lc-dash{background:radial-gradient(120% 120% at 0% 0%,rgba(140,123,255,.22),rgba(5,5,10,.85) 60%);border:1px solid rgba(255,90,95,.45)}
+.lc-dash.auf{border-color:rgba(52,199,123,.65);box-shadow:0 0 26px rgba(52,199,123,.22)}
+.lc-dash-logo{width:64px;height:64px;border-radius:50%;flex:none;box-shadow:0 0 26px rgba(140,123,255,.45)}
 @keyframes lcpuls{0%,100%{opacity:1}50%{opacity:.35}}
 @media (min-width:820px){#lc-pill{left:auto;right:24px;transform:none;bottom:24px}}
 `;
@@ -97,12 +112,13 @@
         ${auf && !gesperrt ? `${n ? `<button class="lc-plus" data-bar-minus="${a.id}" aria-label="Weniger">−</button><span class="lc-menge">${n}</span>` : ''}<button class="lc-plus ${n ? '' : 'voll'}" data-bar-plus="${a.id}" aria-label="${esc(a.name)} hinzufügen">+</button>` : ''}
       </div>`; };
     const katTitel = (k) => /^Signature /.test(k) ? `<small>LIQUIDCLOUDS</small>Signature ${esc(k.replace(/^Signature /, ''))}` : esc(k);
-    const korb = korbListe(), anzahl = korb.reduce((x, p) => x + p.n, 0), summe = korb.reduce((x, p) => x + p.a.preis * p.n, 0);
-    const meine = eigene().slice(0, 8), dSumme = deckelOffen(B.daten.team ? S.kunde || '-' : null).reduce((a, b) => a + +b.summe, 0);
+    const korb = korbListe(), anzahl = korb.reduce((x, p) => x + p.n, 0), summe = mitRabatt(korb.reduce((x, p) => x + p.a.preis * p.n, 0));
+    const meine = eigene().slice(0, 8), dSumme = deckelOffen(B.daten.team ? (B.selbst ? B.daten.ich : S.kunde || '-') : null).reduce((a, b) => a + +b.summe, 0);
     return `<div class="lc">
       <div class="lc-kopf"><img class="lc-logo" src="bilder/lc-logo.png" alt="LiquidClouds">
         <h2>LiquidClouds Bar</h2><div class="lc-unter">IM CLOUDSTUDIOS</div>
         <div class="lc-status ${auf ? 'auf' : ''}">${auf ? '● GEÖFFNET' : 'GERADE GESCHLOSSEN'}</div>
+        ${rabatt() ? `<div class="lc-hinweis" style="margin-top:8px;color:#C9BEFF">Dein Vorteil: ${rabatt()} % auf alle Getränke</div>` : ''}
         ${auf ? '' : '<div class="lc-hinweis" style="margin-top:10px">Sobald die Bar öffnet, siehst du es auf der Startseite und kannst hier bestellen.</div>'}</div>
       ${kats.map((k) => `<div class="lc-kat">${katTitel(k)}</div>${artikel().filter((a) => a.kategorie === k).map(zeile).join('')}`).join('')}
       <div class="lc-kat" style="font-size:20px;margin-top:30px">${deckelOk() || dSumme ? 'Mein Deckel' : 'Meine Bestellungen'}</div>
@@ -120,7 +136,7 @@
       <div class="lc" style="margin:12px 0 0;padding:6px 14px;background:transparent;box-shadow:none">
         ${korb.length ? korb.map((p) => `<div class="lc-zeile"><div style="flex:1;min-width:0"><div class="lc-name">${esc(p.a.name)}</div><div class="lc-zut">${eur(p.a.preis)} je Stück</div></div><button class="lc-plus" data-bar-minus="${p.a.id}" aria-label="Weniger">−</button><span class="lc-menge">${p.n}</span><button class="lc-plus" data-bar-plus="${p.a.id}" aria-label="Mehr">+</button><span class="lc-preis" style="min-width:64px;text-align:right">${eur(p.a.preis * p.n)}</span></div>`).join('') : '<div class="lc-zut" style="padding:12px 0">Noch nichts ausgewählt.</div>'}
       </div>
-      <div class="zeile" style="margin-top:12px"><b style="font-size:16px">Summe</b><b style="font-size:18px;color:#C9BEFF">${eur(summe)}</b></div>
+      ${rabatt() ? `<div class="zeile" style="margin-top:8px;color:#C9BEFF"><span>Rabatt ${rabatt()} %</span><span>inklusive</span></div>` : ''}<div class="zeile" style="margin-top:12px"><b style="font-size:16px">Summe</b><b style="font-size:18px;color:#C9BEFF">${eur(summe)}</b></div>
       <div class="mono" style="margin-top:14px">WIE MÖCHTEST DU ZAHLEN?</div>
       <div class="liste" style="margin-top:6px;gap:6px">${[...(deckelOk() ? [['deckel', 'Auf meinen Deckel', 'Kommt auf deinen Zettel. Abrechnung zum Monatsende per Rechnung von LiquidClouds.']] : []), ['sofort', 'Sofort bar zahlen', 'Du zahlst in bar, wenn wir das Getränk bringen. Karte geht leider nicht.']].map(([id, l, h]) => `<button data-bar-zahlart="${id}" class="${zahlart() === id ? 'aktiv' : ''}" style="text-align:left;justify-content:flex-start;padding:10px 14px;min-height:56px;display:block"><b>${l}</b><br><span style="font-size:12px;opacity:.8;font-weight:400">${h}</span></button>`).join('')}</div>
       <div class="mono" style="margin-top:14px">WOHIN BRINGEN WIR ES?</div>
@@ -135,10 +151,18 @@
   // ---------- Team ----------
   function teamKarte() {
     if (!B.daten || !B.daten.team) return '';
-    const neu = (B.daten.bestellungen || []).filter((b) => b.status === 'offen').length;
-    return `<div class="karte zeile" style="margin-top:12px;align-items:center;border-color:${offen() ? 'rgba(127,224,174,.55)' : 'rgba(255,255,255,.17)'}">
-      <span><div class="mono" style="color:${offen() ? '#7FE0AE' : 'var(--leise)'}">${offen() ? '● LIQUIDCLOUDS BAR GEÖFFNET' : 'LIQUIDCLOUDS BAR GESCHLOSSEN'}</div><b>${neu ? neu + ' offene ' + (neu === 1 ? 'Bestellung' : 'Bestellungen') : 'Keine offenen Bestellungen'}</b></span>
-      <span class="zeile" style="gap:6px"><button data-bar-tab style="min-height:40px">Bar</button><button data-bar-toggle class="${offen() ? '' : 'primaer'}" style="min-height:40px">${offen() ? 'Schließen' : 'Öffnen'}</button></span></div>`;
+    const auf = offen(), alle = B.daten.bestellungen || [];
+    const neu = alle.filter((b) => b.status === 'offen').length;
+    const heute = new Date().toDateString(), umsatz = alle.filter((b) => b.status !== 'storniert' && new Date(b.am).toDateString() === heute).reduce((a, b) => a + +b.summe, 0);
+    const deckel = deckelOffen().reduce((a, b) => a + +b.summe, 0);
+    return `<div class="karte lc-dash ${auf ? 'auf' : ''}" style="margin-top:12px">
+      <div class="zeile" style="align-items:center;gap:14px;justify-content:flex-start">
+        <img src="bilder/lc-logo.png" alt="LiquidClouds" class="lc-dash-logo">
+        <span style="flex:1;min-width:0"><span class="mono" style="display:block;color:${auf ? '#7FE0AE' : '#FF8A8D'}">${auf ? '● LIQUIDCLOUDS BAR GEÖFFNET' : '● LIQUIDCLOUDS BAR GESCHLOSSEN'}</span>
+          <b style="font-size:17px;display:block;margin-top:2px">${neu ? neu + ' offene ' + (neu === 1 ? 'Bestellung' : 'Bestellungen') : 'Keine offenen Bestellungen'}</b>
+          <span class="hinweis">Heute ${eur(umsatz)} · offene Deckel ${eur(deckel)}</span></span>
+      </div>
+      <div class="zeile" style="gap:8px;margin-top:10px"><button data-bar-tab style="flex:1;min-height:44px">Bar verwalten</button><button data-bar-toggle class="${auf ? '' : 'primaer'}" style="flex:1;min-height:44px">${auf ? 'Bar schließen' : 'Bar öffnen'}</button></div></div>`;
   }
 
   function team() {
@@ -150,12 +174,18 @@
     const karte = (b, knoepfe) => `<div class="karte" style="padding:10px 12px">${b.raum ? `<div class="mono" style="color:#C9BEFF">📍 ${esc(b.raum.toUpperCase())}</div>` : '<div class="mono" style="color:#FFB4B6">📍 RAUM UNBEKANNT</div>'}<div class="zeile"><b>${esc(b.name || 'Kunde')} <span class="hinweis">${esc(b.kn || '')}</span></b><b>${eur(b.summe)}</b></div>
       <div style="margin-top:2px">${esc(posText(b))}</div><div class="hinweis">${zeit(b.am)} · ${b.zahlart === 'deckel' ? 'auf Deckel' : 'zahlt sofort bar'}${b.notiz ? ' · „' + esc(b.notiz) + '“' : ''}</div>
       <div class="chips" style="margin-top:8px">${knoepfe}</div></div>`;
+    const konten = [...(S.team || []), ...(S.zugaenge || [])];
+    const rab = B.daten.rabatte || {};
     return `${teamKarte()}
+      <button data-bar-selbst class="primaer" style="width:100%;margin-top:10px;min-height:46px">Selbst bestellen${B.daten.rabatt ? ' · ' + B.daten.rabatt + ' % Rabatt' : ''}</button>
       <div class="mono" style="margin-top:16px">OFFENE BESTELLUNGEN (${offenL.length})</div>
       <div class="liste" style="margin-top:6px">${offenL.map((b) => karte(b, `<button class="primaer" data-bar-serviert="${b.id}">Serviert</button>${b.zahlart === 'sofort' ? `<button data-bar-servbez="${b.id}">Serviert + bar kassiert</button>` : ''}<button data-bar-tstorno="${b.id}">Storno</button>`)).join('') || '<div class="karte hinweis">Nichts offen.</div>'}</div>
       ${sofortOffen.length ? `<div class="mono" style="margin-top:16px">BARZAHLUNG NOCH NICHT KASSIERT</div><div class="liste" style="margin-top:6px">${sofortOffen.map((b) => karte(b, `<button class="primaer" data-bar-bezahlt="${b.id}">Bar kassiert</button>`)).join('')}</div>` : ''}
       <div class="mono" style="margin-top:16px">DECKEL (SERVIERT, NOCH NICHT ABGERECHNET)</div>
       <div class="liste" style="margin-top:6px">${Object.entries(deckel).map(([id, d]) => `<div class="karte zeile" style="padding:10px 12px"><span><b>${esc(d.name)}</b> <span class="hinweis">${esc(d.kn || '')} · ${d.n} ${d.n === 1 ? 'Bestellung' : 'Bestellungen'}</span></span><span class="zeile" style="gap:8px"><b>${eur(d.summe)}</b><button data-bar-abrechnen="${id}" style="min-height:36px">Abrechnen</button></span></div>`).join('') || '<div class="karte hinweis">Keine offenen Deckel.</div>'}</div>
+      ${B.daten.admin && konten.length ? `<div class="mono" style="margin-top:18px">25 % AUF GETRÄNKE · TEAM UND PARTNER</div>
+      <div class="hinweis" style="margin-top:2px">Clouds Records (Artists, Producer) bekommen die 25 % automatisch. Kunden: in der Kundenakte.</div>
+      <div class="chips" style="margin-top:6px">${konten.map((k) => { const an = +(rab[k.id] || 0) > 0; return `<button data-bar-rabatt="${k.id}" data-an="${an ? '0' : '1'}" style="min-height:38px;${an ? 'border-color:rgba(140,123,255,.7);background:rgba(140,123,255,.16)' : 'opacity:.7'}">${an ? '● ' : '○ '}${esc(k.name)}</button>`; }).join('')}</div>` : ''}
       <div class="mono" style="margin-top:18px">GETRÄNKEKARTE · VERFÜGBARKEIT</div>
       <div class="hinweis" style="margin-top:2px">Was aus ist, sehen Kunden als „gerade aus“ und können es nicht bestellen.</div>
       ${[...new Set(artikel().map((a) => a.kategorie))].map((k) => `<div class="hinweis" style="margin-top:10px;font-weight:600">${esc(k)}</div><div class="chips" style="margin-top:4px">${artikel().filter((a) => a.kategorie === k).map((a) => `<button data-bar-art="${a.id}" data-an="${a.aktiv === false ? '1' : '0'}" style="min-height:38px;${a.aktiv === false ? 'opacity:.55;text-decoration:line-through' : 'border-color:rgba(127,224,174,.55)'}">${a.aktiv === false ? '✕ ' : '● '}${esc(a.name)}</button>`).join('')}</div>`).join('')}
@@ -165,41 +195,48 @@
   function akte(kundeId) {
     if (!B.daten || !B.daten.team || !kundeId) return '';
     const d = deckelOffen(kundeId).reduce((a, b) => a + +b.summe, 0);
-    const dOk = (B.daten.deckel_kunden || []).includes(kundeId);
+    const dOk = (B.daten.deckel_kunden || []).includes(kundeId), rOk = +((B.daten.rabatte || {})[kundeId] || 0) > 0;
     return `<div class="karte zeile" style="margin-top:12px;padding:10px 12px"><span><b>LiquidClouds Bar</b><br><span class="hinweis">Deckel offen ${eur(d)}</span></span></div>
-      <div class="karte zeile" style="margin-top:8px;padding:10px 12px"><span><b>Deckel erlaubt</b><br><span class="hinweis">${dOk ? 'Kunde darf auf Deckel bestellen (Monatsrechnung LiquidClouds)' : 'Aus: Kunde zahlt nur sofort bar'}${B.daten.admin ? '' : ' · nur Cem kann das ändern'}</span></span>${B.daten.admin ? `<button data-bar-deckel="${kundeId}" data-an="${dOk ? '0' : '1'}" class="${dOk ? '' : 'primaer'}" style="min-height:40px">${dOk ? 'Deckel sperren' : 'Deckel freigeben'}</button>` : ''}</div>`;
+      <div class="karte zeile" style="margin-top:8px;padding:10px 12px"><span><b>Deckel erlaubt</b><br><span class="hinweis">${dOk ? 'Kunde darf auf Deckel bestellen (Monatsrechnung LiquidClouds)' : 'Aus: Kunde zahlt nur sofort bar'}${rOk ? ' · 25 % auf Getränke' : ''}${B.daten.admin ? '' : ' · nur Cem kann das ändern'}</span></span>${B.daten.admin ? `<button data-bar-rabatt="${kundeId}" data-an="${rOk ? '0' : '1'}" style="min-height:40px;margin-right:6px">${rOk ? '25 % aus' : '25 % Getränke'}</button><button data-bar-deckel="${kundeId}" data-an="${dOk ? '0' : '1'}" class="${dOk ? '' : 'primaer'}" style="min-height:40px">${dOk ? 'Deckel sperren' : 'Deckel freigeben'}</button>` : ''}</div>`;
   }
 
+  function overlay() {
+    let el = document.getElementById('lc-overlay');
+    if (!B.selbst || !B.daten) { if (el) el.remove(); return; }
+    if (!el) { el = document.createElement('div'); el.id = 'lc-overlay'; document.body.appendChild(el); }
+    el.innerHTML = `<div class="lc-ov-innen"><button data-bar-selbstzu class="lc-ov-zu">✕ Schließen</button>${kunde()}</div>`;
+  }
+  function zeigen() { C.render(); overlay(); }
   function pill() {
     let el = document.getElementById('lc-pill');
     if (!B.daten) { if (el) el.remove(); return; }
     if (!el) { el = document.createElement('button'); el.id = 'lc-pill'; el.setAttribute('data-bar-pill', ''); document.body.appendChild(el); }
     const auf = offen();
     el.className = auf ? 'auf' : 'zu';
-    el.innerHTML = `<span class="punkt"></span>Getränkeservice · LiquidClouds Bar <b>${auf ? 'geöffnet' : 'geschlossen'}</b>`;
+    el.innerHTML = `<span class="punkt"></span><span class="lang">Getränkeservice · </span>LiquidClouds Bar <b>${auf ? 'geöffnet' : 'geschlossen'}</b>`;
   }
   const altesLaden = laden;
-  async function ladenMitPill() { await altesLaden(); pill(); }
+  async function ladenMitPill() { await altesLaden(); pill(); overlay(); }
   window.CS_BAR = { laden: ladenMitPill, startKarte, kunde, teamKarte, team, akte };
 
   // ---------- Aktionen ----------
-  const neu = async () => { await ladenMitPill(); C.render(); };
+  const neu = async () => { await ladenMitPill(); zeigen(); };
   window.addEventListener('input', (e) => { if (e.target.matches('[data-bar-notiz]')) B.notiz = e.target.value; }, true);
   window.addEventListener('change', (e) => { if (e.target.matches('[data-bar-raum]')) B.raum = e.target.value; }, true);
   window.addEventListener('click', async (e) => {
-    const t = e.target.closest('[data-bar-korb],[data-bar-blattzu],[data-bar-tab],[data-bar-plus],[data-bar-minus],[data-bar-zahlart],[data-bar-bestellen],[data-bar-storno],[data-bar-toggle],[data-bar-serviert],[data-bar-servbez],[data-bar-tstorno],[data-bar-bezahlt],[data-bar-abrechnen],[data-bar-ab18],[data-bar-deckel],[data-bar-art],[data-bar-pill]');
+    const t = e.target.closest('[data-bar-korb],[data-bar-blattzu],[data-bar-tab],[data-bar-plus],[data-bar-minus],[data-bar-zahlart],[data-bar-bestellen],[data-bar-storno],[data-bar-toggle],[data-bar-serviert],[data-bar-servbez],[data-bar-tstorno],[data-bar-bezahlt],[data-bar-abrechnen],[data-bar-ab18],[data-bar-deckel],[data-bar-art],[data-bar-pill],[data-bar-rabatt],[data-bar-selbst],[data-bar-selbstzu]');
     if (!t) return;
     e.stopImmediatePropagation(); const d = t.dataset;
     try {
-      if ('barKorb' in d) { B.blatt = true; return C.render(); }
-      if ('barBlattzu' in d) { if (e.target === t || t.tagName === 'BUTTON') { B.blatt = false; C.render(); } return; }
-      if ('barTab' in d) { S.iTab = 'mehr'; S.mTab = 'bar'; S.akte = null; C.render(); window.scrollTo(0, 0); return; }
-      if (d.barPlus) { B.korb[d.barPlus] = Math.min(20, (B.korb[d.barPlus] || 0) + 1); B.meldung = ''; return C.render(); }
-      if (d.barMinus) { B.korb[d.barMinus] = Math.max(0, (B.korb[d.barMinus] || 0) - 1); return C.render(); }
-      if (d.barZahlart) { B.zahlart = d.barZahlart; return C.render(); }
+      if ('barKorb' in d) { B.blatt = true; return zeigen(); }
+      if ('barBlattzu' in d) { if (e.target === t || t.tagName === 'BUTTON') { B.blatt = false; zeigen(); } return; }
+      if ('barTab' in d) { S.iTab = 'mehr'; S.mTab = 'bar'; S.akte = null; zeigen(); window.scrollTo(0, 0); return; }
+      if (d.barPlus) { B.korb[d.barPlus] = Math.min(20, (B.korb[d.barPlus] || 0) + 1); B.meldung = ''; return zeigen(); }
+      if (d.barMinus) { B.korb[d.barMinus] = Math.max(0, (B.korb[d.barMinus] || 0) - 1); return zeigen(); }
+      if (d.barZahlart) { B.zahlart = d.barZahlart; return zeigen(); }
       if ('barBestellen' in d) {
         const pos = korbListe().map((p) => ({ id: p.a.id, menge: p.n })); if (!pos.length) return;
-        if (!B.daten.raum_jetzt && !B.raum) { B.meldung = 'Bitte wähle, wohin wir bringen sollen.'; return C.render(); }
+        if (!B.daten.raum_jetzt && !B.raum) { B.meldung = 'Bitte wähle, wohin wir bringen sollen.'; return zeigen(); }
         t.disabled = true;
         await rpc('bar_bestellen', { p_positionen: pos, p_zahlart: zahlart(), p_notiz: B.notiz || null, p_raum: B.raum || null });
         B.korb = {}; B.notiz = ''; B.blatt = false; B.meldung = ''; C.toast('Bestellung ist raus – wir bringen sie dir.'); return neu();
@@ -214,10 +251,13 @@
         const rn = (prompt('Rechnungsnummer LiquidClouds (z. B. RN_051_LC):', 'RN_') || '').trim(); if (!rn || rn === 'RN_') return;
         const s = await rpc('bar_abrechnen', { p_kunde: d.barAbrechnen, p_rechnung: rn }); C.toast(`Abgerechnet: ${eur(s)} · ${rn}`); return neu();
       }
+      if (d.barRabatt) { await rpc('bar_rabatt_setzen', { p_nutzer: d.barRabatt, p_prozent: d.an === '1' ? 25 : 0 }); return neu(); }
+      if ('barSelbst' in d) { B.selbst = true; B.korb = {}; return zeigen(); }
+      if ('barSelbstzu' in d) { B.selbst = false; B.blatt = false; B.korb = {}; return zeigen(); }
       if (d.barArt) { await rpc('bar_artikel_setzen', { p_id: d.barArt, p_aktiv: d.an === '1' }); return neu(); }
-      if ('barPill' in d) { if (S.sicht === 'intern') { S.iTab = 'mehr'; S.mTab = 'bar'; S.akte = null; } else if (S.sicht === 'kunde') { S.kTab = 'bar'; } else { C.toast(offen() ? 'Die Bar ist geöffnet – bestellen direkt an der Bar.' : 'Die Bar ist gerade geschlossen.'); return; } C.render(); window.scrollTo(0, 0); return; }
+      if ('barPill' in d) { if (S.sicht === 'intern') { S.iTab = 'mehr'; S.mTab = 'bar'; S.akte = null; } else if (S.sicht === 'kunde') { S.kTab = 'bar'; } else { B.selbst = true; return zeigen(); } zeigen(); window.scrollTo(0, 0); return; }
       if (d.barDeckel) { await rpc('bar_deckel_setzen', { p_kunde: d.barDeckel, p_an: d.an === '1' }); C.toast(d.an === '1' ? 'Deckel freigegeben.' : 'Deckel gesperrt.'); return neu(); }
       if (d.barAb18) { await rpc('bar_ab18_setzen', { p_kunde: d.barAb18, p_an: d.an === '1' }); return neu(); }
-    } catch (err) { t.disabled = false; B.meldung = fehler(err); C.toast(fehler(err)); C.render(); }
+    } catch (err) { t.disabled = false; B.meldung = fehler(err); C.toast(fehler(err)); zeigen(); }
   }, true);
 })();

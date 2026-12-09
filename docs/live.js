@@ -45,7 +45,7 @@
     TEXT_FEHLT: 'Bitte kurz beschreiben.', BEGRUENDUNG_FEHLT: 'Bitte Begründung angeben.', TARIF_UNBEKANNT: 'Tarif unbekannt.', SCHON_ENTSCHIEDEN: 'Schon entschieden.',
     MIKRO_VERGEBEN: 'Das Mikrofon ist zu dieser Zeit schon vergeben.', MIKRO_UNBEKANNT: 'Mikrofon unbekannt.', NUR_4_ODER_8_STUNDEN: 'Walk-In gibt es für 4 oder 8 Stunden.',
     ZU_VIELE_ANFRAGEN: 'Sie haben schon zwei offene Walk-In-Anfragen.', NICHT_FREIGEGEBEN: 'Diese Walk-In-Anfrage ist noch nicht freigegeben (erst Angebot schicken).',
-    ANGEBOT_FEHLT: 'Bitte Angebotsnummer angeben.', PREIS_FEHLT: 'Bitte Preis angeben.', AKTION_BEENDET: 'Die Aktion ist vorbei. Bitte die App neu laden.'
+    ANGEBOT_FEHLT: 'Bitte Angebotsnummer angeben.', STUDIO_GESPERRT: 'Dieses Studio ist für Ihr Konto nicht freigeschaltet.', PREIS_FEHLT: 'Bitte Preis angeben.', AKTION_BEENDET: 'Die Aktion ist vorbei. Bitte die App neu laden.'
   };
   const fehlerText = (e) => {
     const m = String(e?.message || e || '').trim(), code = m.split(':')[0];
@@ -196,6 +196,7 @@
   async function zusatzLaden() {
     let z; try { z = await rpc('app_zusatz', { p_von: new Date(Date.now() - 63 * 864e5).toISOString() }); } catch (_) { return; }
     if (C.aktionenSetzen) C.aktionenSetzen((z.aktionen || []).map((a) => a.id));
+    S.studiosGesperrt = z.studios_gesperrt || {}; S.liveAdmin = ICH?.rolle === 'admin';
     S.mikroPreise = { ich: z.mikro_preise || {}, normal: z.mikro_preise_normal || {} };
     S.mikrosBelegt = (z.mikros_belegt || []).map((m) => ({ mikro: m.mikro, von: absVon(m.beginn), bis: absVon(m.ende) }));
     const info = new Map((z.buchungen || []).map((b) => [b.id, b]));
@@ -535,6 +536,7 @@
         const pr = frage('Preis brutto in €:'); if (!pr) return;
         await nach(() => rpc('walkin_freigeben', { p_buchung: +d.wfrei, p_angebot: an.trim(), p_preis_brutto: +String(pr).replace(',', '.') }), 'Freigegeben. Der Kunde sieht jetzt das Angebot.'); return;
       }
+      if (d.srecht) { const [k, st, an] = d.srecht.split('|'); await nach(() => rpc('studio_recht_setzen', { p_kunde: k, p_studio: st, p_an: an === '1' }), an === '1' ? 'Freigeschaltet.' : 'Gesperrt.'); return; }
       if (d.wab) { if (!confirm('Walk-In-Anfrage ablehnen?')) return; await nach(() => rpc('stornieren', { p_buchung: +d.wab }), 'Abgelehnt. Der Slot ist wieder frei.'); return; }
       if ('kbuchen' in d) {
         const f = S.form, ex = ['tlm103', 'u87'].filter((x) => f[x]);

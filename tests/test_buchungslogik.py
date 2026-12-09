@@ -14,7 +14,7 @@ def sh(cmd):
 
 def frische_db():
     sh(f'psql -h /tmp -p 5433 -U postgres -q -c "drop database if exists {DB}" -c "create database {DB}"')
-    for f in ("tests/00_supabase_stub.sql", "supabase/01_schema.sql", "supabase/03_app_daten.sql", "supabase/04_push.sql", "supabase/05_label.sql", "supabase/06_anfragen_erinnerung.sql", "supabase/07_label_fuer_artists.sql", "supabase/08_bonus_nur_studio1.sql", "supabase/09_label_bucher_setzen.sql", "supabase/10_label_ab_1_stunde.sql", "supabase/11_studio_bar.sql", "supabase/12_bar_deckel_freigabe.sql", "supabase/13_walkin_mikros_aktionen.sql"):
+    for f in ("tests/00_supabase_stub.sql", "supabase/01_schema.sql", "supabase/03_app_daten.sql", "supabase/04_push.sql", "supabase/05_label.sql", "supabase/06_anfragen_erinnerung.sql", "supabase/07_label_fuer_artists.sql", "supabase/08_bonus_nur_studio1.sql", "supabase/09_label_bucher_setzen.sql", "supabase/10_label_ab_1_stunde.sql", "supabase/11_studio_bar.sql", "supabase/12_bar_deckel_freigabe.sql", "supabase/13_walkin_mikros_aktionen.sql", "supabase/14_label_vorteile_studiorechte.sql"):
         sh(f"psql -h /tmp -p 5433 -U postgres -q -v ON_ERROR_STOP=1 -d {DB} -f {ROOT}/{f}")
 
 frische_db()
@@ -545,6 +545,30 @@ check("Ausverkauftes Getränk nicht bestellbar", WK.fehler("select bar_bestellen
 check("Kunde sieht es als „aus“ auf der Karte", any(a["id"] == "cola" and a["aktiv"] is False for a in WK.q("select bar_daten()")[0][0]["artikel"]))
 check("Wieder an: bestellbar", C.fehler("select bar_artikel_setzen('cola', true)") is None and WK.fehler("select bar_bestellen(%s::jsonb, 'sofort', null, 'Küche')", _j.dumps([{"id": "cola", "menge": 1}])) is None)
 C.q("select bar_oeffnen(false)")
+
+print("14. Clouds Records Vorteile, Getränke-Rabatt, Studio-Rechte")
+check("Label-Artist: Mikrofone gratis", float(su("select mikro_preis(%s, 'u87')", art)[0][0]) == 0 and float(su("select mikro_preis(%s, 'tlm103')", art)[0][0]) == 0)
+su("update aktionen set bis = now() - interval '1 second'")
+check("Auch nach Weihnachten gratis für Label, normal für Kunden", float(su("select mikro_preis(%s, 'u87')", art)[0][0]) == 0 and float(su("select mikro_preis(%s, 'u87')", mk)[0][0]) == 2)
+su("update aktionen set bis = '2026-12-31 23:59:59.999 Europe/Berlin' where id = 'weihnachten'; update aktionen set bis = '2027-01-02 23:59:59.999 Europe/Berlin' where id = 'zwischen_den_jahren'")
+check("Label bekommt automatisch 25 % auf Getränke", float(su("select bar_rabatt_von(%s)", art)[0][0]) == 25)
+check("Normaler Kunde: kein Rabatt", float(su("select bar_rabatt_von(%s)", wk)[0][0]) == 0)
+check("Nur Cem setzt Rabatt", T.fehler("select bar_rabatt_setzen(%s, 25)", team) == "KEIN_ZUGRIFF" and C.fehler("select bar_rabatt_setzen(%s, 25)", team) is None)
+C.q("select bar_oeffnen(true)")
+tb = T.q("select bar_bestellen(%s::jsonb, 'sofort', null, 'Küche')", _j.dumps([{"id": "negroni", "menge": 2}]))[0][0]
+check("Team kann bestellen, 25 % Rabatt (2 × 10 € → 15 €)", float(su("select summe from bar_bestellungen where id=%s", tb)[0][0]) == 15.0)
+ab = AR.q("select bar_bestellen(%s::jsonb, 'sofort', null, 'Küche')", _j.dumps([{"id": "espresso", "menge": 2}]))[0][0]
+check("Artist: 2 × 2 € → 3 €", float(su("select summe from bar_bestellungen where id=%s", ab)[0][0]) == 3.0)
+check("Team ohne Deckel-Freigabe: kein Deckel", T.fehler("select bar_bestellen(%s::jsonb, 'deckel', null, 'Küche')", _j.dumps([{"id": "cola", "menge": 1}])) == "DECKEL_NICHT_FREIGEGEBEN")
+C.q("select bar_oeffnen(false)")
+check("Nur Cem setzt Studio-Rechte", T.fehler("select studio_recht_setzen(%s, 's3', false)", wk) == "KEIN_ZUGRIFF")
+C.q("select credits_aufladen(%s,'paket',20,'RN-WK')", wk)
+check("Cem sperrt Studio 3 für Kunden", C.fehler("select studio_recht_setzen(%s, 's3', false)", wk) is None)
+check("Gesperrtes Studio nicht buchbar", WK.fehler("select credits_buchen('s3', %s, 2)", t(48, 10)) == "STUDIO_GESPERRT")
+check("Studio 1 weiter buchbar", WK.fehler("select credits_buchen('s1', %s, 2)", t(48, 14)) is None)
+check("Wieder freigegeben: Studio 3 buchbar", C.fehler("select studio_recht_setzen(%s, 's3', true)", wk) is None and WK.fehler("select credits_buchen('s3', %s, 2)", t(48, 10)) is None)
+check("Studio 5 per Schalter freigeben", C.fehler("select studio_recht_setzen(%s, 's5', true)", wk) is None and su("select count(*) from freigaben where kunde=%s and studio='s5'", wk)[0][0] == 1)
+check("App kennt Sperren", WK.q("select app_zusatz()")[0][0]["studios_gesperrt"] == {wk: []})
 
 print(f"\n{ok} bestanden, {len(fails)} fehlgeschlagen")
 if fails: print("Fehlgeschlagen:", *fails, sep="\n  - "); sys.exit(1)

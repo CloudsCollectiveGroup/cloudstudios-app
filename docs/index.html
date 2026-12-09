@@ -352,6 +352,14 @@ function s5Formular(f) {
       <button class="primaer" type="submit" style="min-height:52px">Bewerbung für ${TAGE[f.tag]} senden</button>
     </form></div>`;
 }
+// Studio-Rechte pro Kunde (Cem sperrt einzelne Studios in der Kundenakte)
+function studioGesperrt(studio, kunde) { return ((S.studiosGesperrt || {})[kunde] || []).includes(studio); }
+function studioRechteHTML(k) {
+  if (!S.liveAdmin || !k) return '';
+  return `<div class="karte" style="margin-top:12px;padding:10px 12px"><b>Studios, die der Kunde selbst buchen darf</b><div class="hinweis">Tippen schaltet um. Studio 5 ist zusätzlich nur mit Freigabe buchbar.</div>
+    <div class="chips" style="margin-top:8px">${['s1', 's3', 's4', 's5'].map((s) => { const an = s === 's5' ? S.s5frei.includes(k) : !studioGesperrt(s, k);
+      return `<button data-srecht="${k}|${s}|${an ? '0' : '1'}" style="min-height:40px;${an ? 'border-color:rgba(127,224,174,.6);background:rgba(52,199,123,.14)' : 'opacity:.6'}">${an ? '✓ ' : '✕ '}${ST[s].name}</button>`; }).join('')}</div></div>`;
+}
 function selbstBuchbar(studio, kunde) { return !!ST[studio]?.selbst || (studio === 's5' && S.s5frei.includes(kunde)); }
 // Buchen mit Credits (Regeln wie in der Datenbank)
 function creditsBuchen({ kunde, studio, tag, start, std, extras = [], durchTeam = false, seed = false }) {
@@ -665,6 +673,7 @@ function akteHTML() {
       <div class="liste" style="margin-top:4px;gap:4px">${kommend.map((b) => `<div class="zeile pruef" data-detail="${b.id}" role="button" tabindex="0" style="cursor:pointer"><span>${TAGE[b.tag]} · ${H(b.von)}–${H(b.bis)} · ${ST[b.studio].name}</span><span>${fmt(b.credits)} Cr</span></div>`).join('') || '<span class="hinweis">Keine.</span>'}</div>
       <div class="mono" style="margin-top:12px">VERGANGEN UND STORNIERT</div>
       <div class="liste" style="margin-top:4px;gap:4px">${vergangen.map((b) => `<div class="zeile pruef" style="opacity:.8"><span>${TAGE[b.tag]} · ${ST[b.studio].name}</span><span>${b.status === 'storniert' ? 'storniert' : b.noShow ? 'nicht erschienen' : 'erledigt'}</span></div>`).join('') || '<span class="hinweis">Noch nichts.</span>'}</div>
+      ${studioRechteHTML(k)}
       ${window.CS_BAR ? window.CS_BAR.akte(k) : ''}
       <button data-live-neulink="${k}" style="margin-top:12px;width:100%">Neuen Zugangslink erzeugen (Passwort vergessen)</button><label style="margin-top:12px">Notizen (nur intern)<textarea data-notiz="${k}" rows="3" style="border-radius:14px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.07);padding:10px;font-size:15px;color:var(--ink);font-family:inherit">${esc(v.notiz)}</textarea></label>
     </div></div>`;
@@ -812,29 +821,29 @@ function walkinFormHTML(f) {
     <button class="primaer" style="width:100%;margin-top:10px;min-height:52px" data-kwalkin>Walk-In anfragen · ${ST[f.studio].name} · ${TAGE[f.tag]} ${H(f.start)}–${H(f.start + std)} Uhr</button>`;
 }
 function eventFormHTML(k) {
-  const e = S.eform, E = EVENTS[e.art], tag = S.form.tag, mitglied = !!k.mitglied;
+  const e = S.eform, E = EVENTS[e.art], tag = S.form.tag, mitglied = !!k.mitglied, ohne = !!k.label; // Clouds Records: Preise auf Anfrage
   const p = eventPreis(e, mitglied), ende = e.start + p.dauer;
   const konflikt = ende > 24 ? 'Die Veranstaltung muss bis 24:00 enden.' : (belegt('lounge', tag, e.start, ende) || belegt('s1', tag, e.start, ende)) ? 'Lounge oder Studio 1 sind in dieser Zeit schon belegt.' : (e.art === 'camp' && e.camp && (belegt('s3', tag, e.start, ende) || (e.camp === 2 && belegt('s4', tag, e.start, ende)))) ? 'Ein zugebuchtes Studio ist in dieser Zeit schon belegt.' : abs(tag, e.start) < JETZT ? 'Dieser Zeitpunkt liegt in der Vergangenheit.' : null;
   const maxG = e.art === 'camp' ? E.studios[e.camp][2] : E.max;
   return `<h2 style="font-size:22px">Veranstaltung anfragen</h2><div class="hinweis">Lounge und Studio 1 gehören an diesem Abend nur Ihnen. Wir prüfen und melden uns mit einem Angebot.</div>
-  <div class="raster" style="grid-template-columns:repeat(3,minmax(0,1fr));margin-top:12px">${Object.entries(EVENTS).map(([id, x]) => `<button class="${e.art === id ? 'aktiv' : ''}" data-eart="${id}" style="min-height:64px;padding:6px;line-height:1.2"><b style="font-size:13px">${x.name}</b><br><span style="font-size:11px">${x.std} Std. · ${x.preis} €</span></button>`).join('')}</div>
+  <div class="raster" style="grid-template-columns:repeat(3,minmax(0,1fr));margin-top:12px">${Object.entries(EVENTS).map(([id, x]) => `<button class="${e.art === id ? 'aktiv' : ''}" data-eart="${id}" style="min-height:64px;padding:6px;line-height:1.2"><b style="font-size:13px">${x.name}</b><br><span style="font-size:11px">${x.std} Std.${ohne ? '' : ' · ' + x.preis + ' €'}</span></button>`).join('')}</div>
   <div class="karte" style="margin-top:10px;padding:10px">${kalenderHTML('ftag', { studios: ['lounge', 's1'], sicht: 'kunde', schmal: true })}</div>
   <div class="raster" style="grid-template-columns:repeat(2,minmax(0,1fr));margin-top:10px">
     <label>Beginn<select data-estart>${Array.from({ length: 16 }, (_, i) => i + 8).map((h) => `<option ${h === e.start ? 'selected' : ''}>${h}</option>`).join('')}</select></label>
     <label>Gäste (max. ${maxG})<input data-egaeste type="number" min="1" max="${maxG}" value="${Math.min(e.gaeste, maxG)}"></label>
-    ${E.plusStd ? `<label>Verlängerung<select data-eplus>${[0, 1, 2, 3].map((h) => `<option value="${h}" ${h === e.plus ? 'selected' : ''}>${h ? '+' + h + ' Std. (' + h * E.plusStd + ' €)' : 'keine'}</option>`).join('')}</select></label>` : ''}
-    ${e.art === 'camp' ? `<label>Studios<select data-ecamp>${E.studios.map(([n, pr, m], i) => `<option value="${i}" ${i === e.camp ? 'selected' : ''}>${n}${pr ? ' +' + pr + ' €' : ''} · bis ${m} Pers.</option>`).join('')}</select></label>` : ''}
+    ${E.plusStd ? `<label>Verlängerung<select data-eplus>${[0, 1, 2, 3].map((h) => `<option value="${h}" ${h === e.plus ? 'selected' : ''}>${h ? '+' + h + ' Std.' + (ohne ? '' : ' (' + h * E.plusStd + ' €)') : 'keine'}</option>`).join('')}</select></label>` : ''}
+    ${e.art === 'camp' ? `<label>Studios<select data-ecamp>${E.studios.map(([n, pr, m], i) => `<option value="${i}" ${i === e.camp ? 'selected' : ''}>${n}${pr && !ohne ? ' +' + pr + ' €' : ''} · bis ${m} Pers.</option>`).join('')}</select></label>` : ''}
   </div>
   <div class="mono" style="margin-top:12px">GETRÄNKE PRO PERSON</div>
-  <div class="chips" style="margin-top:6px">${E.getraenke.map(([n, pr], i) => `<button class="${e.getraenk === i ? 'aktiv' : ''}" data-egetraenk="${i}">${n}${pr ? ' · ' + pr + ' €' : ''}</button>`).join('')}</div>
-  ${e.art === 'release' ? `<div class="chips" style="margin-top:6px"><button class="${e.snacks ? 'aktiv' : ''}" data-esnacks>Snacks · 5 € p. P.</button></div>` : E.inkl ? `<div class="hinweis" style="margin-top:6px">${E.inkl}</div>` : ''}
+  <div class="chips" style="margin-top:6px">${E.getraenke.map(([n, pr], i) => `<button class="${e.getraenk === i ? 'aktiv' : ''}" data-egetraenk="${i}">${n}${pr && !ohne ? ' · ' + pr + ' €' : ''}</button>`).join('')}</div>
+  ${e.art === 'release' ? `<div class="chips" style="margin-top:6px"><button class="${e.snacks ? 'aktiv' : ''}" data-esnacks>Snacks${ohne ? '' : ' · 5 € p. P.'}</button></div>` : E.inkl ? `<div class="hinweis" style="margin-top:6px">${E.inkl}</div>` : ''}
   <label style="margin-top:10px">Worum geht es? (optional)<input data-enotiz value="${esc(e.notiz)}" placeholder="z. B. Release meiner EP"></label>
-  <div class="karte liste" style="margin-top:12px;background:rgba(77,163,255,.07);border-color:rgba(77,163,255,.3);gap:4px">
+  ${ohne ? `<div class="karte" style="margin-top:12px;background:rgba(77,163,255,.07);border-color:rgba(77,163,255,.3)"><b>Preis auf Anfrage</b><div class="hinweis">Für Clouds Records machen wir Ihnen ein eigenes Angebot. ${TAGE[tag]}, ${H(e.start)}–${ende} Uhr · unverbindlich.</div></div>` : `<div class="karte liste" style="margin-top:12px;background:rgba(77,163,255,.07);border-color:rgba(77,163,255,.3);gap:4px">
     ${p.posten.map(([n, b]) => `<div class="zeile pruef"><span>${esc(n)}</span><span style="white-space:nowrap">${eur(b)}</span></div>`).join('')}
     ${p.rabatt ? `<div class="zeile pruef" style="color:#7FE0AE"><span>Mitgliederrabatt 15 %</span><span style="white-space:nowrap">−${eur(p.rabatt)}</span></div>` : ''}
     <div class="zeile" style="border-top:1px solid var(--rand);padding-top:6px"><b>Voraussichtlich</b><b style="color:var(--gelb);white-space:nowrap">${eur(p.gesamt)}</b></div>
     <div class="hinweis">${TAGE[tag]}, ${H(e.start)}–${ende} Uhr · Reinigung inklusive${E.kaution ? ' · Kaution ' + E.kaution + ' €' : ''} · unverbindlich, das Angebot folgt.</div>
-  </div>
+  </div>`}
   ${konflikt ? `<div class="karte fehler" style="margin-top:10px">${konflikt}</div>` : ''}
   <button class="primaer" style="width:100%;margin-top:10px;min-height:52px" data-eanfrage ${konflikt ? 'disabled' : ''}>Anfrage senden</button>`;
 }
@@ -912,7 +921,7 @@ function kunde() {
     const modus = `<div class="chips" role="group" aria-label="Art der Buchung" style="margin-bottom:12px"><button class="${S.bModus === 'studio' ? 'aktiv' : ''}" data-bmodus="studio">Studio buchen</button><button class="${S.bModus === 'event' ? 'aktiv' : ''}" data-bmodus="event">Veranstaltung anfragen</button>${S.fuer ? '' : `<button class="${S.bModus === 'walkin' ? 'aktiv' : ''}" data-bmodus="walkin">Walk-In anfragen</button>`}</div>`;
     if (S.bModus === 'event') { inhalt = modus + eventFormHTML(k); } else if (S.bModus === 'walkin' && !S.fuer) { inhalt = modus + walkinFormHTML(f); } else
     inhalt = modus + `<h2 style="font-size:22px">Studio buchen</h2>${artists.length ? `<div class="mono" style="margin-top:6px">FÜR WEN?</div><div class="chips" role="group" aria-label="Für wen buchen" style="margin-top:6px"><button class="${!S.fuer ? 'aktiv' : ''}" data-fuer="">Für mich</button>${artists.map((a) => `<button class="${S.fuer === a.id ? 'aktiv' : ''}" data-fuer="${esc(a.id)}">${esc(a.name)} · ${fmt(guthaben(a.id))} Cr</button>`).join('')}</div>` : ''}<div class="hinweis" style="margin-top:6px">${fuerK ? `Gebucht wird auf <b>${esc(fuerK.name)}</b> (Label-Credits, nur Studio 1) · Guthaben: <b style="color:var(--gelb)">${fmt(gB)} Credits</b>` : `Guthaben: <b style="color:var(--gelb)">${fmt(g)} Credits</b>`}</div>
-    <div class="raster" style="grid-template-columns:repeat(2,minmax(0,1fr));margin-top:10px">${(S.fuer ? ['s1'] : ['s1', 's3', 's4', 's5']).map((s) => `<button class="${f.studio === s ? 'aktiv' : ''}" data-fstudio="${s}" style="text-align:left;min-height:56px;padding:8px 10px"><b>${ST[s].name}</b><br><span style="font-size:11px">${selbstBuchbar(s, S.kunde) ? fmt(ST[s].cph) + ' Cr/Std.' + (ST[s].selbst ? '' : ' · freigegeben') : 'nur auf Anfrage'}</span></button>`).join('')}</div>
+    <div class="raster" style="grid-template-columns:repeat(2,minmax(0,1fr));margin-top:10px">${(S.fuer ? ['s1'] : ['s1', 's3', 's4', 's5']).map((s) => studioGesperrt(s, S.fuer || S.kunde) ? `<button disabled style="text-align:left;min-height:56px;padding:8px 10px;opacity:.45"><b>${ST[s].name}</b><br><span style="font-size:11px">nicht freigeschaltet</span></button>` : `<button class="${f.studio === s ? 'aktiv' : ''}" data-fstudio="${s}" style="text-align:left;min-height:56px;padding:8px 10px"><b>${ST[s].name}</b><br><span style="font-size:11px">${selbstBuchbar(s, S.kunde) ? fmt(ST[s].cph) + ' Cr/Std.' + (ST[s].selbst ? '' : ' · freigegeben') : 'nur auf Anfrage'}</span></button>`).join('')}</div>
     <div class="karte" style="margin-top:10px;padding:10px">${kalenderHTML('ftag', { studios: S.fuer ? ['s1'] : ['s1', 's3', 's4', 's5'], sicht: 'kunde', schmal: true })}</div>
     ${!selbstBuchbar(f.studio, S.kunde) ? `${s5Formular(f)}` : `
     <div class="raster" style="grid-template-columns:repeat(2,minmax(0,1fr));margin-top:10px">
@@ -1529,7 +1538,7 @@ if (window.CS_CONFIG) { window.CS_LIVE = true; } else { seed(); ausHash(); }
 }
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
-<script src="live.js?v=202612092209"></script>
-<script src="bar.js?v=202612092209"></script>
+<script src="live.js?v=202612092222"></script>
+<script src="bar.js?v=202612092222"></script>
 </body>
 </html>
