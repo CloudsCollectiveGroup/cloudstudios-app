@@ -14,7 +14,7 @@ def sh(cmd):
 
 def frische_db():
     sh(f'psql -h /tmp -p 5433 -U postgres -q -c "drop database if exists {DB}" -c "create database {DB}"')
-    for f in ("tests/00_supabase_stub.sql", "supabase/01_schema.sql", "supabase/03_app_daten.sql", "supabase/04_push.sql", "supabase/05_label.sql", "supabase/06_anfragen_erinnerung.sql", "supabase/07_label_fuer_artists.sql", "supabase/08_bonus_nur_studio1.sql", "supabase/09_label_bucher_setzen.sql", "supabase/10_label_ab_1_stunde.sql", "supabase/11_studio_bar.sql", "supabase/12_bar_deckel_freigabe.sql"):
+    for f in ("tests/00_supabase_stub.sql", "supabase/01_schema.sql", "supabase/03_app_daten.sql", "supabase/04_push.sql", "supabase/05_label.sql", "supabase/06_anfragen_erinnerung.sql", "supabase/07_label_fuer_artists.sql", "supabase/08_bonus_nur_studio1.sql", "supabase/09_label_bucher_setzen.sql", "supabase/10_label_ab_1_stunde.sql", "supabase/11_studio_bar.sql", "supabase/12_bar_deckel_freigabe.sql", "supabase/13_walkin_mikros_aktionen.sql"):
         sh(f"psql -h /tmp -p 5433 -U postgres -q -v ON_ERROR_STOP=1 -d {DB} -f {ROOT}/{f}")
 
 frische_db()
@@ -489,6 +489,62 @@ b4 = BK.q("select bar_bestellen(%s::jsonb, 'deckel', null, 'Küche')", _j.dumps(
 check("Laufende Session: Raum automatisch (Studio 1)", su("select raum from bar_bestellungen where id=%s", b4)[0][0] == su("select name from studios where id='s1'")[0][0])
 check("Team sieht alle Bestellungen", len(CEM.q("select bar_daten()")[0][0]["bestellungen"]) >= 2)
 CEM.q("select bar_oeffnen(false)")
+
+# 13 · Mikrofone, Walk-In durch Kunden, Aktionen mit Enddatum
+print("13. Mikrofone, Walk-In-Anfrage, Aktionen")
+mk = benutzer("Mikro", kn="KN-198"); MK = Als(mk); C.q("select credits_aufladen(%s,'paket',40,'RN-MK')", mk)
+mg = benutzer("Mitglied", kn="KN-197"); MG = Als(mg); C.q("select credits_aufladen(%s,'paket',40,'RN-MG')", mg)
+su("insert into mitgliedschaften(kunde, tarif, tarif_id, credits_monat, aktiv_ab) values (%s,'PA 201 S','PA 201',20,current_date - 1)", mg)
+check("Weihnachten aktiv", su("select aktion_aktiv('weihnachten')")[0][0])
+x1 = MK.q("select credits_buchen('s1', %s, 2, null, null, array['tlm103','u87'])", t(40, 10))[0][0]
+check("Weihnachten: TLM gratis, U87 halb (2 Std. + 0 + 1 = 3 Cr)", float(su("select credits from buchungen where id=%s", x1)[0][0]) == 3.0)
+check("Mikro gleichzeitig schon vergeben", MG.fehler("select credits_buchen('s3', %s, 2, null, null, array['u87'])", t(40, 11)) == "MIKRO_VERGEBEN")
+check("Unbekanntes Mikro abgelehnt", MG.fehler("select credits_buchen('s1', %s, 2, null, null, array['sm58'])", t(41, 10)) == "MIKRO_UNBEKANNT")
+check("Ohne Mikro weiter wie bisher", MG.fehler("select credits_buchen('s1', %s, 2)", t(41, 14)) is None)
+vor = stand(MK); check("Storno > 24 Std. erstattet auch Mikro-Credits", MK.fehler("select stornieren(%s)", x1) is None and stand(MK) == vor + 3)
+z = MK.q("select app_zusatz()")[0][0]
+check("App sieht Aktionen und Mikro-Preise", {a["id"] for a in z["aktionen"]} == {"weihnachten", "zwischen_den_jahren"} and float(z["mikro_preise"]["u87"]) == 1.0)
+check("Shop: Bonus während Aktion erlaubt", MK.fehler("select anfrage_neu('bestellung', 'Paket 20 + Bonus', %s::jsonb)", '{"posten":[{"id":"p20","n":1,"bonus":10}]}') is None)
+su("update aktionen set bis = now() - interval '1 second' where id = 'weihnachten'")
+check("Nach 31.12.: Weihnachten aus, Zwischen den Jahren noch an", not su("select aktion_aktiv('weihnachten')")[0][0] and su("select aktion_aktiv('zwischen_den_jahren')")[0][0])
+x2 = MK.q("select credits_buchen('s1', %s, 2, null, null, array['tlm103','u87'])", t(42, 10))[0][0]
+check("Normalpreis: TLM 1 + U87 2 (2 + 3 = 5 Cr)", float(su("select credits from buchungen where id=%s", x2)[0][0]) == 5.0)
+x3 = MG.q("select credits_buchen('s1', %s, 2, null, null, array['tlm103','u87'])", t(43, 10))[0][0]
+check("Mitglied: TLM 0 + U87 1 (2 + 1 = 3 Cr)", float(su("select credits from buchungen where id=%s", x3)[0][0]) == 3.0)
+check("Shop: Bonus nach Aktionsende abgelehnt", MK.fehler("select anfrage_neu('bestellung', 'Paket 20 + Bonus', %s::jsonb)", '{"posten":[{"id":"p20","n":1,"bonus":10}]}') == "AKTION_BEENDET")
+check("Shop: ohne Bonus weiter möglich", MK.fehler("select anfrage_neu('bestellung', 'Paket 20', %s::jsonb)", '{"posten":[{"id":"p20","n":1,"bonus":0}]}') is None)
+su("update aktionen set bis = now() - interval '1 second' where id = 'zwischen_den_jahren'")
+check("Nach 02.01.: keine Aktion mehr in der App", MK.q("select app_zusatz()")[0][0]["aktionen"] == [])
+check("Schon geladene Bonus-Credits bleiben gültig", su("select count(*) from credit_posten where art='bonus' and gueltig_bis >= current_date")[0][0] >= 0)
+su("update aktionen set bis = '2026-12-31 23:59:59.999 Europe/Berlin' where id = 'weihnachten'; update aktionen set bis = '2027-01-02 23:59:59.999 Europe/Berlin' where id = 'zwischen_den_jahren'")
+pa = dict(((r[0], r[1]), float(r[3])) for r in C.q("select * from partner_abrechnung(%s)", t(42).date()))
+x4 = MG.q("select credits_buchen('s4', %s, 2, null, null, array['u87'])", t(42, 16))[0][0]
+pa2 = dict(((r[0], r[1]), float(r[3])) for r in C.q("select * from partner_abrechnung(%s)", t(42).date()))
+k4 = ('blackclouds', 'Studio 4 · BlackClouds · Credit-Stunden')
+check("BlackClouds bekommt nur die Studio-Stunden, nicht das Mikro", round(pa2.get(k4, 0) - pa.get(k4, 0), 2) == 28.0, (pa.get(k4), pa2.get(k4)))
+
+wk = benutzer("Walkin", kn="KN-196"); WK = Als(wk)
+check("Walk-In nur 4 oder 8 Stunden", WK.fehler("select walkin_anfragen('s1', %s, 3)", t(46, 10)) == "NUR_4_ODER_8_STUNDEN")
+w1 = WK.q("select walkin_anfragen('s1', %s, 4)", t(46, 10))[0][0]
+check("Kunde stellt Walk-In-Anfrage (grün, ohne Credits)", su("select status, credits, walkin_von_kunde from buchungen where id=%s", w1)[0] == ("angefragt", 0, True))
+check("Team darf nicht selbst Walk-In für Kunden anfragen", T.fehler("select walkin_anfragen('s1', %s, 4)", t(47, 10)) == "KEIN_ZUGRIFF")
+check("Ohne Freigabe keine Zahlung bestätigen", C.fehler("select zahlung_bestaetigen(%s, 'RN-CS-1')", w1) == "NICHT_FREIGEGEBEN")
+check("Nur Cem gibt frei", T.fehler("select walkin_freigeben(%s, 'AN-CS-100', 60)", w1) == "KEIN_ZUGRIFF")
+check("Freigabe braucht Angebotsnummer", C.fehler("select walkin_freigeben(%s, '', 60)", w1) == "ANGEBOT_FEHLT")
+check("Cem gibt frei (Angebot raus)", C.fehler("select walkin_freigeben(%s, 'AN-CS-100', 60)", w1) is None)
+zw = WK.q("select app_zusatz()")[0][0]["buchungen"]
+check("Kunde sieht Angebot und Preis", any(b["id"] == w1 and b["freigegeben"] and b["angebot"] == "AN-CS-100" for b in zw))
+check("Nach Zahlung gebucht (blau)", C.fehler("select zahlung_bestaetigen(%s, 'RN-CS-100')", w1) is None and su("select status from buchungen where id=%s", w1)[0][0] == "gebucht")
+w2 = WK.q("select walkin_anfragen('s3', %s, 8)", t(47, 9))[0][0]
+check("Kunde kann eigene Anfrage zurückziehen", WK.fehler("select stornieren(%s)", w2) is None)
+
+check("Kunde darf Getränke nicht auf „aus“ setzen", WK.fehler("select bar_artikel_setzen('cola', false)") == "KEIN_ZUGRIFF")
+check("Cem setzt Cola auf „aus“", C.fehler("select bar_artikel_setzen('cola', false)") is None)
+C.q("select bar_oeffnen(true)")
+check("Ausverkauftes Getränk nicht bestellbar", WK.fehler("select bar_bestellen(%s::jsonb, 'sofort', null, 'Küche')", _j.dumps([{"id": "cola", "menge": 1}])) == "ARTIKEL_UNBEKANNT")
+check("Kunde sieht es als „aus“ auf der Karte", any(a["id"] == "cola" and a["aktiv"] is False for a in WK.q("select bar_daten()")[0][0]["artikel"]))
+check("Wieder an: bestellbar", C.fehler("select bar_artikel_setzen('cola', true)") is None and WK.fehler("select bar_bestellen(%s::jsonb, 'sofort', null, 'Küche')", _j.dumps([{"id": "cola", "menge": 1}])) is None)
+C.q("select bar_oeffnen(false)")
 
 print(f"\n{ok} bestanden, {len(fails)} fehlgeschlagen")
 if fails: print("Fehlgeschlagen:", *fails, sep="\n  - "); sys.exit(1)

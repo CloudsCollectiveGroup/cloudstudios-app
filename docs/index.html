@@ -45,7 +45,9 @@ label{font-size:12px;color:var(--leise);display:flex;flex-direction:column;gap:4
 .karte{position:relative;background:linear-gradient(145deg,rgba(255,255,255,.13),rgba(255,255,255,.04) 55%,rgba(255,255,255,.07));border:1px solid rgba(255,255,255,.17);border-radius:22px;padding:14px 16px;backdrop-filter:blur(26px) saturate(180%);-webkit-backdrop-filter:blur(26px) saturate(180%);box-shadow:inset 0 1px 0 rgba(255,255,255,.32),inset 0 -1px 0 rgba(255,255,255,.06),0 12px 34px rgba(0,0,0,.35)}
 .raster{display:grid;gap:12px}
 .kacheln{grid-template-columns:repeat(auto-fit,minmax(160px,1fr))}
-.shopraster{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:6px}
+.shopraster{display:grid;grid-auto-flow:column;grid-auto-columns:72%;gap:10px;margin:6px -16px 0;padding:0 16px 6px;overflow-x:auto;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+.shopraster::-webkit-scrollbar{display:none}
+.shopraster>*{scroll-snap-align:start}
 .sk{padding:0;overflow:hidden;display:flex;flex-direction:column;border-radius:20px}
 .sk-bild{position:relative;aspect-ratio:1/1;background:#1B2A5E;overflow:hidden}
 .sk-bild img{width:100%;height:100%;object-fit:cover;display:block}
@@ -71,7 +73,7 @@ label{font-size:12px;color:var(--leise);display:flex;flex-direction:column;gap:4
 .sk-zeile button{width:40px;min-height:40px;padding:0;flex:none}
 .xmas-kopf{display:flex;align-items:center;gap:8px;margin-top:16px}
 .xmas-kopf .mono{color:#FF8A94}
-@media (min-width: 820px){.shopraster{grid-template-columns:repeat(auto-fill,minmax(210px,1fr))}}
+@media (min-width: 820px){.shopraster{grid-auto-columns:260px}}
 .zahl{font-family:'Space Grotesk';font-weight:700;font-size:clamp(24px,3vw,32px)}
 .zeile{display:flex;justify-content:space-between;gap:10px;align-items:center}
 .plan{display:flex;flex-direction:column;gap:8px}
@@ -224,7 +226,9 @@ const EVENTS = {
 };
 // Aktion Dezember 2026 (Weihnachten): sichtbar bis 31.12., „Zwischen den Jahren“ bis 02.01.
 const AKTION = { bis: Date.UTC(2027, 0, 1), zwischenBis: Date.UTC(2027, 0, 3), bonus: { p10: 5, p20: 10, p30: 15, p40: 20 } };
-const XMAS = HEUTE < AKTION.bis, XMAS_ZW = HEUTE < AKTION.zwischenBis;
+// Vorläufig nach Datum; die Live-App übernimmt beim Laden die Aktionen aus der Datenbank (Enddatum dort, Stand 13).
+let XMAS = HEUTE < AKTION.bis, XMAS_ZW = HEUTE < AKTION.zwischenBis;
+function aktionenSetzen(ids) { XMAS = ids.includes('weihnachten'); XMAS_ZW = XMAS || ids.includes('zwischen_den_jahren'); }
 const SHOP = {
   pakete: [{ id: 'p10', name: '10 Credits', preis: 145, credits: 10, info: '14,50 € pro Credit', motiv: ['s1-05', 'CREDIT-PAKET', 'Dein', 'Einstieg.'] }, { id: 'p20', name: '20 Credits', preis: 280, credits: 20, info: '14,00 € pro Credit', motiv: ['s1-02', 'CREDIT-PAKET', 'Deine nächste', 'EP.'] }, { id: 'p30', name: '30 Credits', preis: 415, credits: 30, info: '13,83 € pro Credit', motiv: ['s5-06', 'CREDIT-PAKET', 'Mehr Sessions,', 'mehr Sound.'] }, { id: 'p40', name: '40 Credits', preis: 540, credits: 40, info: '13,50 € pro Credit', motiv: ['s5-05', 'CREDIT-PAKET', 'Bester Preis', 'pro Stunde.'] }],
   gutscheine: [{ id: 'g4', name: 'Gutschein 4 Std. Studio 1', preis: 60, credits: 4, info: 'zum Verschenken · 3 Monate ab Einlösung', motiv: ['s1-08', 'GUTSCHEIN · STUDIO 1', 'Musik', 'verschenken.'] }, { id: 'g8', name: 'Gutschein 8 Std. Studio 1', preis: 120, credits: 8, info: 'zum Verschenken · 3 Monate ab Einlösung', motiv: ['s1-01', 'GUTSCHEIN · STUDIO 1', 'Ein ganzer', 'Studiotag.'] }],
@@ -308,7 +312,13 @@ function belegt(studio, tag, von, bis, ohne) {
   return S.buchungen.find((b) => b.id !== ohne && aktiv(b) && b.studio === studio && b.tag === tag && von < b.bis && bis > b.von);
 }
 function extraBelegt(ex, tag, von, bis) {
-  return S.buchungen.find((b) => aktiv(b) && (b.extras || []).includes(ex) && b.tag === tag && von < b.bis && bis > b.von);
+  return S.buchungen.find((b) => aktiv(b) && (b.extras || []).includes(ex) && b.tag === tag && von < b.bis && bis > b.von)
+    || (S.mikrosBelegt || []).find((m) => m.mikro === ex && abs(tag, von) < m.bis && abs(tag, bis) > m.von);
+}
+// Mikrofon-Preis: Live aus der Datenbank (Mitglied, Weihnachtsaktion), sonst Grundpreis
+function mikroPreis(e, mitglied, fuer) {
+  const P = S.mikroPreise; if (P) return +((fuer ? P.normal : P.ich)[e] || 0);
+  return mitglied ? EXTRAS[e].crMitglied : EXTRAS[e].cr;
 }
 function nutzbar(kunde, studio, tag, bis) {
   const ende = abs(tag, bis);
@@ -357,7 +367,7 @@ function creditsBuchen({ kunde, studio, tag, start, std, extras = [], durchTeam 
   if (studio === 's1' && belegt('lounge', tag, start, start + std)) return 'SLOT_BELEGT';
   for (const ex of extras) if (extraBelegt(ex, tag, start, start + std)) return EXTRAS[ex].name + ' ist zu dieser Zeit schon vergeben.';
   const mitglied = !!S.kunden[kunde].mitglied;
-  const extraCr = extras.reduce((a, ex) => a + (mitglied ? EXTRAS[ex].crMitglied : EXTRAS[ex].cr), 0);
+  const extraCr = extras.reduce((a, ex) => a + mikroPreis(ex, mitglied), 0);
   const bedarf = std * st.cph + extraCr;
   if ((S.kunden[kunde].mitglied || '').startsWith('PA 220') && ['s3', 's4', 's5'].includes(studio)) {
     const genutzt = partnerCreditsImMonat(kunde, tag), max = S.einst.partnerMax220;
@@ -731,7 +741,7 @@ function intern() {
     <div id="f-intern-msg" class="hinweis" style="margin-top:8px" aria-live="polite"></div>`;
   } else if (S.iTab === 'anfragen') {
     inhalt = kopf('Zu bestätigen', `${zuBest} OFFEN`) + `<div class="liste" style="margin-top:12px">
-      ${walkins.map((b) => `<div class="karte ok"><div class="zeile mono" style="color:#7FE0AE"><span>${esc(b.angebot || 'WALK-IN')}</span><span>verfällt ${b.reserviertBis - JETZT < 24 ? 'in ' + Math.round(b.reserviertBis - JETZT) + ' Std.' : TAGE[Math.floor(b.reserviertBis / 24)]}</span></div><div style="font-weight:600;margin-top:4px">${esc(b.gast)} · ${b.bis - b.von} Std.</div><div class="hinweis">${ST[b.studio].name} · ${TAGE[b.tag]} ${H(b.von)}:00 · ${eur(b.preis || 0)}</div><button class="primaer" style="width:100%;margin-top:8px" data-zahlung="${b.id}">Zahlung bestätigen</button></div>`).join('')}
+      ${walkins.map((b) => `<div class="karte ok"><div class="zeile mono" style="color:#7FE0AE"><span>${esc(b.angebot || 'WALK-IN')}</span><span>verfällt ${b.reserviertBis - JETZT < 24 ? 'in ' + Math.round(b.reserviertBis - JETZT) + ' Std.' : TAGE[Math.floor(b.reserviertBis / 24)]}</span></div><div style="font-weight:600;margin-top:4px">${esc(b.gast)} · ${b.bis - b.von} Std.</div><div class="hinweis">${ST[b.studio].name} · ${TAGE[b.tag]} ${H(b.von)}:00 · ${eur(b.preis || 0)}</div>${b.walkinKunde && !b.freigegeben ? `<div class="hinweis" style="margin-top:6px;color:#7FE0AE">Anfrage über die App · wartet auf Freigabe</div><div class="chips" style="margin-top:8px"><button class="primaer" data-wfrei="${b.id}">Freigeben · Angebot</button><button data-wab="${b.id}">Ablehnen</button></div>` : `<button class="primaer" style="width:100%;margin-top:8px" data-zahlung="${b.id}">Zahlung bestätigen</button>`}</div>`).join('')}
       ${offen.map((a2) => a2.art === 'zustand' ? zustandKarte(a2) : `<div class="karte" style="border-color:rgba(77,163,255,.35)"><div class="zeile mono" style="color:var(--gelb)"><span>${a2.art === 'bestellung' ? 'SHOP-BESTELLUNG' : a2.art === 'paket' ? 'PAKET-ANFRAGE' : a2.art === 'label' ? 'LABEL-CREDITS' : a2.art === 's5' ? 'STUDIO 5' : a2.art === 'event' ? 'VERANSTALTUNG' : 'PROBLEM'}</span><span>${S.kunden[a2.kunde].kn}</span></div><div style="font-weight:600;margin-top:4px">${esc(S.kunden[a2.kunde].name)}: ${esc(a2.text)}</div>
         <div class="chips" style="margin-top:8px">${a2.art === 'bestellung' ? `<button data-bestellok="${a2.id}" class="primaer">Bezahlt · ausführen</button>` : a2.art === 'event' ? `<button data-eventok="${a2.id}" class="primaer">Angebot raus · eintragen</button><button data-ablehnen="${a2.id}">Ablehnen</button>` : a2.art === 'paket' ? `<button data-aufladen="${a2.id}" class="primaer">Bezahlt · ${a2.menge} aufladen</button>` : a2.art === 'label' ? `<button data-labelok="${a2.id}" class="primaer">Freigeben · ${a2.menge} Label-Credits</button><button data-ablehnen="${a2.id}">Ablehnen</button>` : a2.art === 's5' ? (a2.partnerEntscheid === 'ja' ? `<span class="hinweis" style="align-self:center;color:#7FE0AE">BlackClouds hat zugesagt</span><button data-s5="${a2.id}" class="primaer">Eintragen</button>` : `<span class="hinweis" style="align-self:center">Wartet auf BlackClouds</span><button data-ablehnen="${a2.id}">Ablehnen</button>`) : `<button data-erledigt="${a2.id}">Erledigt</button>`}</div></div>`).join('')}
       ${zuBest ? '' : '<div class="karte hinweis">Alles erledigt.</div>'}</div>`;
@@ -786,6 +796,20 @@ function eventPreis(e, mitglied) {
   const summe = posten.reduce((a, p) => a + p[1], 0);
   const rabatt = mitglied ? Math.round(summe * 0.15 * 100) / 100 : 0;
   return { posten, summe, rabatt, gesamt: summe - rabatt, gaeste, dauer: E.std + (E.plusStd ? e.plus : 0) };
+}
+// Walk-In-Anfrage durch Kunden: Studio, Tag, Uhrzeit, 4 oder 8 Std. Gebucht erst nach Freigabe, Angebot und Zahlung.
+function walkinFormHTML(f) {
+  const std = [4, 8].includes(f.wstd) ? f.wstd : 4;
+  return `<h2 style="font-size:22px">Walk-In anfragen</h2>
+    <div class="hinweis" style="margin-top:4px">Ohne Credits, Bezahlung per Überweisung. Wir prüfen die Anfrage und schicken Ihnen ein Angebot. Gebucht ist der Termin erst nach Zahlungseingang.</div>
+    <div class="raster" style="grid-template-columns:repeat(2,minmax(0,1fr));margin-top:10px">${['s1', 's3', 's4', 's5'].map((s) => `<button class="${f.studio === s ? 'aktiv' : ''}" data-fstudio="${s}" style="text-align:left;min-height:52px;padding:8px 10px"><b>${ST[s].name}</b></button>`).join('')}</div>
+    <div class="karte" style="margin-top:10px;padding:10px">${kalenderHTML('ftag', { studios: S.fuer ? ['s1'] : ['s1', 's3', 's4', 's5'], sicht: 'kunde', schmal: true })}</div>
+    <div class="raster" style="grid-template-columns:repeat(2,minmax(0,1fr));margin-top:10px">
+      <label>Beginn${zeitWahl(f.start, 'data-fstart', 'data-fmin')}</label>
+      <label>Dauer<select data-wstd>${[4, 8].map((h) => `<option value="${h}" ${h === std ? 'selected' : ''}>${h} Stunden</option>`).join('')}</select></label>
+    </div>
+    <div id="k-msg" aria-live="polite"></div>
+    <button class="primaer" style="width:100%;margin-top:10px;min-height:52px" data-kwalkin>Walk-In anfragen · ${ST[f.studio].name} · ${TAGE[f.tag]} ${H(f.start)}–${H(f.start + std)} Uhr</button>`;
 }
 function eventFormHTML(k) {
   const e = S.eform, E = EVENTS[e.art], tag = S.form.tag, mitglied = !!k.mitglied;
@@ -846,6 +870,12 @@ function raumSeite(id, modus) {
     <div class="mono" style="margin-top:14px">GUT ZU WISSEN</div><ul class="pruef" style="margin:6px 0 0;padding-left:18px;color:#C9C9CE">${r.regeln.map((x) => `<li>${esc(x)}</li>`).join('')}${r.id !== 'lounge' ? '<li>Mindestens 2 Stunden, kostenfrei stornierbar bis 24 Std. vorher</li>' : ''}</ul>
     ${fuss}`;
 }
+function walkinKarten() {
+  const w = S.buchungen.filter((b) => b.kunde === S.kunde && b.walkinKunde && b.status === 'angefragt' && (b.reserviertBis == null || b.reserviertBis >= JETZT));
+  return w.map((b) => `<div class="karte" style="margin-top:12px;border-color:rgba(127,224,174,.5)"><div class="mono" style="color:#7FE0AE">WALK-IN · ${b.freigegeben ? 'ANGEBOT ' + esc(b.angebot || '') : 'ANFRAGE GESENDET'}</div>
+    <b>${ST[b.studio].name} · ${TAGE[b.tag]} ${H(b.von)}–${H(b.bis)} Uhr</b>
+    <div class="hinweis">${b.freigegeben ? `${eur(b.preis || 0)} · Bitte überweisen. Gebucht ist der Termin nach Zahlungseingang.` : 'Wir prüfen Ihre Anfrage und schicken Ihnen ein Angebot.'}</div></div>`).join('');
+}
 const labelArtists = () => (S.labelBucher ? Object.entries(S.kunden).filter(([id, x]) => id !== S.kunde && x.label).map(([id, x]) => ({ id, ...x })) : []);
 function kunde() {
   const k = S.kunden[S.kunde], g = guthaben(S.kunde), r = reserviert(S.kunde);
@@ -863,6 +893,7 @@ function kunde() {
       <svg class="ring" width="112" height="112" viewBox="0 0 128 128" role="img" aria-label="${fmt(g)} Credits verfügbar"><circle cx="64" cy="64" r="54" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="10"/><circle cx="64" cy="64" r="54" fill="none" stroke="#4DA3FF" stroke-width="10" stroke-linecap="round" stroke-dasharray="${(U * ang).toFixed(0)} ${U}" transform="rotate(-90 64 64)" style="filter:drop-shadow(0 0 8px rgba(77,163,255,.6))"/><text x="64" y="68" text-anchor="middle" fill="#F2F2F0" font-family="Space Grotesk" font-size="32" font-weight="700">${fmt(g)}</text><text x="64" y="88" text-anchor="middle" fill="#A3A3A8" font-family="JetBrains Mono" font-size="10">CREDITS</text></svg>
       <div class="pruef"><div class="hinweis">Verfügbar</div><b>${fmt(g)} Credits</b><div class="hinweis" style="margin-top:6px">Reserviert</div><b>${fmt(r)}</b>${k.mitglied ? `<div class="hinweis" style="margin-top:6px">Mitgliedschaft</div><b>${esc(k.mitglied)}</b>` : ''}</div>
     </div>
+    ${walkinKarten()}
     ${window.CS_BAR ? window.CS_BAR.startKarte() : ''}
     ${naechste ? `<div class="karte" style="margin-top:12px;border-color:rgba(76,141,255,.4);background:rgba(76,141,255,.08)"><div class="mono" style="color:#9DBCFF">${verbindlich ? 'VERBINDLICH' : 'NÄCHSTE SESSION'}</div><b>${ST[naechste.studio].name} · ${TAGE[naechste.tag]} ${H(naechste.von)}–${H(naechste.bis)} Uhr</b><div class="hinweis">${fmt(naechste.credits)} Credits · ${verbindlich ? 'nicht mehr kostenfrei stornierbar' : 'kostenfrei stornierbar bis 24 Std. vorher'}</div>
       ${verbindlich ? `<div class="karte" style="margin-top:8px;text-align:center"><div class="mono">ZUGANGSCODE ${TAGE[naechste.tag]}</div><div class="zahl" style="letter-spacing:.3em;color:var(--gelb)">${S.codes[naechste.tag] || 'folgt'}</div></div>` : '<div class="hinweis" style="margin-top:6px">Der Zugangscode erscheint 24 Std. vor Beginn.</div>'}</div>` : ''}
@@ -876,20 +907,20 @@ function kunde() {
     if (S.fuer) S.form.studio = 's1';
     const fuerK = S.fuer ? S.kunden[S.fuer] : null, gB = S.fuer ? guthaben(S.fuer) : g;
     const f = S.form, st = ST[f.studio], mitglied = !!(fuerK || k).mitglied;
-    const extraCr = ['tlm103', 'u87'].filter((e) => f[e]).reduce((a, e) => a + (mitglied ? EXTRAS[e].crMitglied : EXTRAS[e].cr), 0);
+    const extraCr = ['tlm103', 'u87'].filter((e) => f[e]).reduce((a, e) => a + mikroPreis(e, mitglied, !!S.fuer), 0);
     const bedarf = f.std * st.cph + extraCr;
-    const modus = `<div class="chips" role="group" aria-label="Art der Buchung" style="margin-bottom:12px"><button class="${S.bModus === 'studio' ? 'aktiv' : ''}" data-bmodus="studio">Studio buchen</button><button class="${S.bModus === 'event' ? 'aktiv' : ''}" data-bmodus="event">Veranstaltung anfragen</button></div>`;
-    if (S.bModus === 'event') { inhalt = modus + eventFormHTML(k); } else
+    const modus = `<div class="chips" role="group" aria-label="Art der Buchung" style="margin-bottom:12px"><button class="${S.bModus === 'studio' ? 'aktiv' : ''}" data-bmodus="studio">Studio buchen</button><button class="${S.bModus === 'event' ? 'aktiv' : ''}" data-bmodus="event">Veranstaltung anfragen</button>${S.fuer ? '' : `<button class="${S.bModus === 'walkin' ? 'aktiv' : ''}" data-bmodus="walkin">Walk-In anfragen</button>`}</div>`;
+    if (S.bModus === 'event') { inhalt = modus + eventFormHTML(k); } else if (S.bModus === 'walkin' && !S.fuer) { inhalt = modus + walkinFormHTML(f); } else
     inhalt = modus + `<h2 style="font-size:22px">Studio buchen</h2>${artists.length ? `<div class="mono" style="margin-top:6px">FÜR WEN?</div><div class="chips" role="group" aria-label="Für wen buchen" style="margin-top:6px"><button class="${!S.fuer ? 'aktiv' : ''}" data-fuer="">Für mich</button>${artists.map((a) => `<button class="${S.fuer === a.id ? 'aktiv' : ''}" data-fuer="${esc(a.id)}">${esc(a.name)} · ${fmt(guthaben(a.id))} Cr</button>`).join('')}</div>` : ''}<div class="hinweis" style="margin-top:6px">${fuerK ? `Gebucht wird auf <b>${esc(fuerK.name)}</b> (Label-Credits, nur Studio 1) · Guthaben: <b style="color:var(--gelb)">${fmt(gB)} Credits</b>` : `Guthaben: <b style="color:var(--gelb)">${fmt(g)} Credits</b>`}</div>
     <div class="raster" style="grid-template-columns:repeat(2,minmax(0,1fr));margin-top:10px">${(S.fuer ? ['s1'] : ['s1', 's3', 's4', 's5']).map((s) => `<button class="${f.studio === s ? 'aktiv' : ''}" data-fstudio="${s}" style="text-align:left;min-height:56px;padding:8px 10px"><b>${ST[s].name}</b><br><span style="font-size:11px">${selbstBuchbar(s, S.kunde) ? fmt(ST[s].cph) + ' Cr/Std.' + (ST[s].selbst ? '' : ' · freigegeben') : 'nur auf Anfrage'}</span></button>`).join('')}</div>
-    <div class="karte" style="margin-top:10px;padding:10px">${kalenderHTML('ftag', { studios: [f.studio], sicht: 'kunde', schmal: true })}</div>
+    <div class="karte" style="margin-top:10px;padding:10px">${kalenderHTML('ftag', { studios: S.fuer ? ['s1'] : ['s1', 's3', 's4', 's5'], sicht: 'kunde', schmal: true })}</div>
     ${!selbstBuchbar(f.studio, S.kunde) ? `${s5Formular(f)}` : `
     <div class="raster" style="grid-template-columns:repeat(2,minmax(0,1fr));margin-top:10px">
       <label>Beginn${zeitWahl(f.start, 'data-fstart', 'data-fmin')}</label>
       <label>Stunden<select data-fstd>${[...(S.kunden[S.fuer || S.kunde]?.label ? [1] : []), 2, 3, 4, 5, 6, 7, 8, 10, 12].map((h) => `<option ${h === f.std ? 'selected' : ''}>${h}</option>`).join('')}</select></label>
     </div>
     <div class="mono" style="margin-top:10px">EXTRAS · TLM 102 IMMER INKLUSIVE</div>
-    <div class="chips" style="margin-top:6px">${['tlm103', 'u87'].map((e) => { const weg = extraBelegt(e, f.tag, f.start, f.start + f.std); const p = mitglied ? EXTRAS[e].crMitglied : EXTRAS[e].cr; return `<button class="${f[e] && !weg ? 'aktiv' : ''}" data-fextra="${e}" ${weg ? 'disabled' : ''}>${EXTRAS[e].name} · ${weg ? 'vergeben' : p ? '+' + p + ' Cr' : 'inklusive'}</button>`; }).join('')}</div>
+    <div class="chips" style="margin-top:6px">${['tlm103', 'u87'].map((e) => { const weg = extraBelegt(e, f.tag, f.start, f.start + f.std); const p = mikroPreis(e, mitglied, !!S.fuer); return `<button class="${f[e] && !weg ? 'aktiv' : ''}" data-fextra="${e}" ${weg ? 'disabled' : ''}>${EXTRAS[e].name} · ${weg ? 'vergeben' : p ? '+' + p + ' Cr' : 'inklusive'}</button>`; }).join('')}</div>
     <div class="karte" style="margin-top:10px;background:rgba(77,163,255,.07);border-color:rgba(77,163,255,.3)"><div class="zeile"><span>${f.std} Std. × ${fmt(st.cph)} Cr${extraCr ? ' + Extras ' + extraCr : ''}</span><b>${fmt(bedarf)} Credits</b></div><div class="zeile"><span class="hinweis">Danach übrig</span><b>${bedarf <= gB ? fmt(gB - bedarf) : '—'}</b></div></div>
     <div class="hinweis" style="margin-top:6px">Wechselzeit ist inklusive: Bitte räumen Sie das Studio bis ${HM(f.start + f.std - 0.25)} Uhr, damit die nächste Session pünktlich startet.</div>
     <div id="k-msg" aria-live="polite"></div>
@@ -912,7 +943,7 @@ function kunde() {
     <div class="shopraster">${XMAS ? SHOP.weihnachten.map((a) => `<div class="karte sk">${bildbox(a)}<div class="sk-text"><b class="n">${esc(a.name)}</b><div class="hinweis">${esc(a.info)}</div><div class="sk-zeile"><span class="p">${a.preis} €</span>${knopf(a)}</div></div></div>`).join('') : ''}
       ${XMAS ? infoKarte(['s5-01', 'CLOUDSMEMBER · −20 %', 'Dein fester', 'Studioplatz.'], 'Mitgliedschaft 3 Monate −20 %', 'Tarif S oder M, Abschluss bis 31.12. Wir schicken Ihnen den Vertrag.', ['Anfragen per WhatsApp', wa('Hallo CloudStudios, ich interessiere mich für die Weihnachts-Mitgliedschaft (3 Monate −20 %).')]) : ''}
       ${infoKarte(['s1-09', '24.12.–02.01. · STUDIO 1', 'Zwischen den', 'Jahren.'], 'Zwischen den Jahren', 'Studio 1 vom 24.12. bis 02.01. für 12,00 € pro Stunde statt 15,00 €.', ['Buchen per WhatsApp', wa('Hallo CloudStudios, ich möchte Studio 1 zwischen den Jahren buchen.')])}
-      ${XMAS ? infoKarte(['shop/tlm102.jpg', 'MIC-UPGRADE · DEZEMBER', 'TLM 103', 'gratis.'], 'TLM 103 gratis', 'Im Dezember zu jeder Buchung inklusive. Einfach bei der Buchung dazusagen.') + infoKarte(['s1-06', 'MIC-UPGRADE · DEZEMBER', 'U87 zum', 'halben Preis.'], 'Neumann U87 −50 %', 'Im Dezember zum halben Preis, mit Credits 1 statt 2 Credits.') : ''}
+      ${XMAS ? infoKarte(['shop/tlm102.jpg', 'MIC-UPGRADE · DEZEMBER', 'TLM 103', 'gratis.'], 'TLM 103 gratis', 'Bis 31.12. zu jeder Buchung gratis. Beim Buchen unter Extras auswählen.') + infoKarte(['s1-06', 'MIC-UPGRADE · DEZEMBER', 'U87 zum', 'halben Preis.'], 'Neumann U87 −50 %', 'Bis 31.12. zum halben Preis: 1 statt 2 Credits (Mitglieder 0,5 statt 1). Beim Buchen unter Extras auswählen.') : ''}
     </div>` : '';
     inhalt = `<h2 style="font-size:22px">Shop</h2><div class="hinweis">Credits und Gutscheine für deine Sessions</div>
     ${S.kunden[S.kunde]?.label ? `<div class="mono" style="margin-top:14px">CLOUDS RECORDS · LABEL-CREDITS NACHBUCHEN</div><div class="karte" style="margin-top:6px;padding:12px"><div class="hinweis">Gleiche Bedingungen wie Ihre Label-Credits: nur Studio 1, gültig bis Monatsende, verrechnet wird nur, was Sie einlösen. Cem gibt die Anfrage frei.</div><div class="chips" style="margin-top:8px">${[5, 10, 20].map((n) => `<button data-labelnach="${n}">+ ${n} Credits</button>`).join('')}</div></div>` : ''}
@@ -1388,6 +1419,7 @@ document.addEventListener('change', (e) => {
   if (t.matches('[data-fstart]')) { const alt = S.form.start; S.form.start = +t.value + (alt - Math.floor(alt + 1e-9)); render(); }
   if (t.matches('[data-fmin]')) { S.form.start = Math.floor(S.form.start + 1e-9) + +t.value / 60; render(); }
   if (t.matches('[data-fstd]')) { S.form.std = +t.value; render(); }
+  if (t.matches('[data-wstd]')) { S.form.wstd = +t.value; render(); }
 });
 document.addEventListener('submit', (e) => {
   e.preventDefault();
@@ -1492,12 +1524,12 @@ document.addEventListener('submit', (e) => {
 function ausHash() { const h = (location.hash || '').slice(1); if (h.startsWith('partner-') && PARTNER[h.slice(8)]) { if (S.partner !== h.slice(8) || S.sicht !== 'partner') S.pTab = 'uebersicht'; S.sicht = 'partner'; S.partner = h.slice(8); } else if (['intern', 'kunde', 'partner', 'regeln'].includes(h)) S.sicht = h; render(); }
 window.addEventListener('hashchange', ausHash);
 for (let i = 0; i < 7; i++) S.codes[i] = CODES7[i];
-window.CS = { H, HM, S, render, toast, meldung, alertKarte, ST, STUDIOS, TAGE, HEUTE, TARIFE, PTYPEN, ROLLEN, PARTNER, RECHTE, EVENTS, ARTIKEL, aktionBonus, datum, abs, fmt, eur, esc, guthaben, belegt, eventPreis };
+window.CS = { H, HM, S, render, toast, meldung, alertKarte, ST, STUDIOS, TAGE, HEUTE, TARIFE, PTYPEN, ROLLEN, PARTNER, RECHTE, EVENTS, ARTIKEL, aktionBonus, aktionenSetzen, datum, abs, fmt, eur, esc, guthaben, belegt, eventPreis };
 if (window.CS_CONFIG) { window.CS_LIVE = true; } else { seed(); ausHash(); }
 }
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
-<script src="live.js?v=202612092007"></script>
-<script src="bar.js?v=202612092111"></script>
+<script src="live.js?v=202612092209"></script>
+<script src="bar.js?v=202612092209"></script>
 </body>
 </html>

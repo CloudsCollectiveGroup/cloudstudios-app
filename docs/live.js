@@ -42,7 +42,10 @@
     NUR_AUF_ANFRAGE: 'Dieses Studio ist nur auf Anfrage buchbar.', NUR_VERANSTALTUNG: 'Die Lounge gibt es nur für Veranstaltungen.', STUDIO_INAKTIV: 'Dieses Studio ist gerade nicht buchbar.',
     KONTO_GESPERRT: 'Dieses Konto ist gesperrt.', KUNDE_FEHLT: 'Bitte Kunde wählen.', BEREITS_BEGONNEN: 'Die Session hat schon begonnen.', NICHT_STORNIERBAR: 'Nicht mehr stornierbar.',
     RECHNUNG_FEHLT: 'Bitte Rechnungsnummer angeben.', NICHT_ANGEFRAGT: 'Diese Anfrage ist nicht mehr offen.', REGELN_NICHT_AKZEPTIERT: 'Bitte die Regeln bestätigen.',
-    TEXT_FEHLT: 'Bitte kurz beschreiben.', BEGRUENDUNG_FEHLT: 'Bitte Begründung angeben.', TARIF_UNBEKANNT: 'Tarif unbekannt.', SCHON_ENTSCHIEDEN: 'Schon entschieden.'
+    TEXT_FEHLT: 'Bitte kurz beschreiben.', BEGRUENDUNG_FEHLT: 'Bitte Begründung angeben.', TARIF_UNBEKANNT: 'Tarif unbekannt.', SCHON_ENTSCHIEDEN: 'Schon entschieden.',
+    MIKRO_VERGEBEN: 'Das Mikrofon ist zu dieser Zeit schon vergeben.', MIKRO_UNBEKANNT: 'Mikrofon unbekannt.', NUR_4_ODER_8_STUNDEN: 'Walk-In gibt es für 4 oder 8 Stunden.',
+    ZU_VIELE_ANFRAGEN: 'Sie haben schon zwei offene Walk-In-Anfragen.', NICHT_FREIGEGEBEN: 'Diese Walk-In-Anfrage ist noch nicht freigegeben (erst Angebot schicken).',
+    ANGEBOT_FEHLT: 'Bitte Angebotsnummer angeben.', PREIS_FEHLT: 'Bitte Preis angeben.', AKTION_BEENDET: 'Die Aktion ist vorbei. Bitte die App neu laden.'
   };
   const fehlerText = (e) => {
     const m = String(e?.message || e || '').trim(), code = m.split(':')[0];
@@ -189,10 +192,47 @@
   window.CS_ABR = (partner) => (ABR[partner] && ABR[partner].length ? ABR[partner] : [{ t: 'Noch keine Umsätze in diesem Monat', b: 0 }]);
 
   let ladeLauf = null;
+  // Zusatzdaten (13): Aktionen mit Enddatum, Mikrofon-Preise und -Belegung, Walk-In-Anfragen von Kunden
+  async function zusatzLaden() {
+    let z; try { z = await rpc('app_zusatz', { p_von: new Date(Date.now() - 63 * 864e5).toISOString() }); } catch (_) { return; }
+    if (C.aktionenSetzen) C.aktionenSetzen((z.aktionen || []).map((a) => a.id));
+    S.mikroPreise = { ich: z.mikro_preise || {}, normal: z.mikro_preise_normal || {} };
+    S.mikrosBelegt = (z.mikros_belegt || []).map((m) => ({ mikro: m.mikro, von: absVon(m.beginn), bis: absVon(m.ende) }));
+    const info = new Map((z.buchungen || []).map((b) => [b.id, b]));
+    for (const b of S.buchungen) { const i = info.get(b.id); if (!i) continue;
+      b.extras = i.extras || []; b.walkinKunde = !!i.walkin_kunde; b.freigegeben = !!i.freigegeben;
+      if (i.angebot) b.angebot = i.angebot; if (i.preis != null) b.preis = +i.preis; }
+  }
+
+  // Live-Aktualisierung: beim Zurückkehren in die App, alle 60 Sek. und sofort bei Änderungen (Realtime).
+  // Nicht, während jemand tippt oder ein Fenster offen ist.
+  let zuletztBedient = 0;
+  ['pointerdown', 'keydown'].forEach((ev) => document.addEventListener(ev, () => { zuletztBedient = Date.now(); }, true));
+  function auffrischen(sofort) {
+    if (!ICH || document.hidden) return;
+    const a = document.activeElement; if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return;
+    if (document.querySelector('.lc-blatt') || document.getElementById('live-vorschau-panel')) return;
+    if (!sofort && Date.now() - zuletztBedient < 15000) return;
+    laden();
+  }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) auffrischen(true); });
+  window.addEventListener('pageshow', () => auffrischen(true));
+  setInterval(() => auffrischen(false), 60000);
+  let rtTimer = null, rtKanal = null;
+  function realtimeStarten() {
+    if (rtKanal || typeof sb.channel !== 'function') return;
+    try {
+      const neu = () => { clearTimeout(rtTimer); rtTimer = setTimeout(() => auffrischen(true), 800); };
+      rtKanal = sb.channel('cs-live');
+      ['bar_status', 'bar_bestellungen', 'buchungen', 'anfragen'].forEach((table) => rtKanal.on('postgres_changes', { event: '*', schema: 'public', table }, neu));
+      rtKanal.subscribe();
+    } catch (_) { rtKanal = null; }
+  }
+
   async function laden() {
     if (ladeLauf) return ladeLauf;
     ladeLauf = (async () => {
-      try { const rueck = ICH && ICH.rolle !== 'kunde'; abbilden(await rpc('app_daten', rueck ? { p_von: new Date(Date.now() - 63 * 864e5).toISOString() } : {})); if (!rueck && ICH && ICH.rolle !== 'kunde') { abbilden(await rpc('app_daten', { p_von: new Date(Date.now() - 63 * 864e5).toISOString() })); } await abrechnungLaden(); if (window.CS_BAR) await window.CS_BAR.laden(); vorschauAnwenden(); C.render(); leiste(); if (S.kontoMeldung) C.meldung('f-konto-msg', S.kontoMeldung.t, S.kontoMeldung.ok); }
+      try { const rueck = ICH && ICH.rolle !== 'kunde'; abbilden(await rpc('app_daten', rueck ? { p_von: new Date(Date.now() - 63 * 864e5).toISOString() } : {})); if (!rueck && ICH && ICH.rolle !== 'kunde') { abbilden(await rpc('app_daten', { p_von: new Date(Date.now() - 63 * 864e5).toISOString() })); } await zusatzLaden(); realtimeStarten(); await abrechnungLaden(); if (window.CS_BAR) await window.CS_BAR.laden(); vorschauAnwenden(); C.render(); leiste(); if (S.kontoMeldung) C.meldung('f-konto-msg', S.kontoMeldung.t, S.kontoMeldung.ok); }
       finally { ladeLauf = null; }
     })();
     return ladeLauf;
@@ -303,7 +343,7 @@
   }, true);
   // In der Vorschau: nur Blättern und Ansehen, keine Aktionen
   const VS_ERLAUBT = new Set(['aktezu', 'detailzu', 'detail', 'ansicht', 'ktag', 'kftag', 'kptag', 'ktab', 'fstudio', 'fuer', 'fextra', 'galerie', 'raumzu', 'raum', 'raumbuchen',
-    'ptab', 'etab', 'mtab', 'ikal', 'itab', 'iart', 'bmodus', 'eart', 'egetraenk', 'esnacks', 'korbplus', 'korbminus', 'zu', 'gelesen', 'liveVorschau', 'vsZu', 'vsArt', 'vsLos', 'vsEnde', 'barPlus', 'barMinus', 'barZahlart', 'barTab', 'barKorb', 'barBlattzu']);
+    'ptab', 'etab', 'mtab', 'ikal', 'itab', 'iart', 'bmodus', 'eart', 'egetraenk', 'esnacks', 'korbplus', 'korbminus', 'zu', 'gelesen', 'liveVorschau', 'vsZu', 'vsArt', 'vsLos', 'vsEnde', 'barPlus', 'barMinus', 'barZahlart', 'barTab', 'barKorb', 'barBlattzu', 'barPill', 'wstd']);
   window.addEventListener('click', (e) => {
     if (!VS.aktiv) return;
     const t = e.target.closest('button,[data-detail]'); if (!t) return;
@@ -483,12 +523,25 @@
         else await nach(() => rpc('anfrage_status', { p_id: a.id, p_status: d.ablehnen ? 'abgelehnt' : 'erledigt' }), d.ablehnen ? 'Abgelehnt.' : 'Erledigt.');
         return;
       }
+      if ('kwalkin' in d) {
+        const f = S.form, std = [4, 8].includes(f.wstd) ? f.wstd : 4;
+        try { await rpc('walkin_anfragen', { p_studio: f.studio, p_start: zeitpunkt(f.tag, f.start), p_stunden: std });
+          S.bModus = 'studio'; S.kTab = 'start'; await laden(); C.toast('Walk-In-Anfrage gesendet. Wir melden uns mit einem Angebot.');
+        } catch (err) { const el = document.getElementById('k-msg'); if (el) { el.className = 'karte fehler'; el.style.marginTop = '10px'; el.textContent = fehlerText(err); } }
+        return;
+      }
+      if (d.wfrei) {
+        const an = frage('Angebotsnummer (AN-CS-…):', 'AN-CS-'); if (!an || an === 'AN-CS-') return;
+        const pr = frage('Preis brutto in €:'); if (!pr) return;
+        await nach(() => rpc('walkin_freigeben', { p_buchung: +d.wfrei, p_angebot: an.trim(), p_preis_brutto: +String(pr).replace(',', '.') }), 'Freigegeben. Der Kunde sieht jetzt das Angebot.'); return;
+      }
+      if (d.wab) { if (!confirm('Walk-In-Anfrage ablehnen?')) return; await nach(() => rpc('stornieren', { p_buchung: +d.wab }), 'Abgelehnt. Der Slot ist wieder frei.'); return; }
       if ('kbuchen' in d) {
         const f = S.form, ex = ['tlm103', 'u87'].filter((x) => f[x]);
-        const notiz = ex.length ? 'Extras: ' + ex.map((x) => x === 'u87' ? 'Neumann U87' : 'Neumann TLM 103').join(', ') : null;
+        const notiz = null;
         try {
           const fuer = S.fuer && S.kunden[S.fuer] ? S.fuer : null;
-          await rpc('credits_buchen', { p_studio: f.studio, p_start: zeitpunkt(f.tag, f.start), p_stunden: f.std, p_notiz: notiz, ...(fuer ? { p_kunde: fuer } : {}) });
+          await rpc('credits_buchen', { p_studio: f.studio, p_start: zeitpunkt(f.tag, f.start), p_stunden: f.std, p_notiz: notiz, p_extras: ex, ...(fuer ? { p_kunde: fuer } : {}) });
           S.kTab = 'start'; await laden(); C.toast(`Buchung bestätigt${fuer ? ' für ' + S.kunden[fuer].name : ''}: ${C.ST[f.studio].name} ${C.TAGE[f.tag]} ${C.H(f.start)}–${C.H(f.start + f.std)} Uhr. Bitte bis ${C.HM(f.start + f.std - 0.25)} räumen.`);
         } catch (err) {
           const el = document.getElementById('k-msg'), m = String(err.message || '');

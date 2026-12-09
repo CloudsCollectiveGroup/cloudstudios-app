@@ -23,7 +23,7 @@
   const zahlart = () => deckelOk() ? B.zahlart : 'sofort';
   const artikel = () => B.daten?.artikel || [];
   const art = (id) => artikel().find((a) => a.id === id);
-  const korbListe = () => Object.entries(B.korb).filter(([id, n]) => n > 0 && art(id)).map(([id, n]) => ({ a: art(id), n }));
+  const korbListe = () => Object.entries(B.korb).filter(([id, n]) => n > 0 && art(id) && art(id).aktiv !== false).map(([id, n]) => ({ a: art(id), n }));
   const deckelOffen = (kunde) => (B.daten?.bestellungen || []).filter((b) => b.zahlart === 'deckel' && !b.bezahlt && b.status !== 'storniert' && (!kunde || b.kunde === kunde));
   const posText = (b) => b.positionen.map((p) => `${p.menge}× ${p.name}`).join(', ');
   const STATUS = { offen: ['in Arbeit', '#F4C430'], serviert: ['serviert', '#7FE0AE'], storniert: ['storniert', '#FF8A8D'] };
@@ -63,13 +63,24 @@
 .lc .lc-menge{min-width:16px;text-align:center;font-weight:700;color:#C9BEFF}
 .lc .lc-gesperrt{opacity:.45}
 .lc .lc-hinweis{font-size:11px;color:#a9a9b3}
-.lc-korbleiste{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(98px + env(safe-area-inset-bottom));z-index:40;width:min(560px,calc(100vw - 28px));display:flex;align-items:center;gap:12px;padding:10px 10px 10px 16px;border-radius:999px;background:linear-gradient(180deg,#9A8BFF,#6E5BEF);color:#0b0716;box-shadow:0 12px 34px rgba(110,91,239,.45),inset 0 1px 0 rgba(255,255,255,.5);border:0;cursor:pointer;font-weight:700}
+.lc-korbleiste{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(max(12px,env(safe-area-inset-bottom)) + 112px);z-index:40;width:min(560px,calc(100vw - 28px));display:flex;align-items:center;gap:12px;padding:10px 10px 10px 16px;border-radius:999px;background:linear-gradient(180deg,#9A8BFF,#6E5BEF);color:#0b0716;box-shadow:0 12px 34px rgba(110,91,239,.45),inset 0 1px 0 rgba(255,255,255,.5);border:0;cursor:pointer;font-weight:700}
 .lc-korbleiste .anz{width:28px;height:28px;border-radius:50%;background:#0b0716;color:#fff;display:flex;align-items:center;justify-content:center;font-size:13px}
 .lc-blatt{position:fixed;inset:0;z-index:65;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center}
 .lc-blatt .innen{width:min(560px,100%);max-height:88vh;overflow:auto;border-radius:26px 26px 0 0;padding:20px 18px calc(24px + env(safe-area-inset-bottom));background:linear-gradient(180deg,#120d24,#050509);border:1px solid rgba(140,123,255,.3);border-bottom:0}
 .lc-blatt button.aktiv{background:linear-gradient(180deg,#9A8BFF,#6E5BEF)!important;color:#0b0716!important;border-color:rgba(255,255,255,.45)!important;box-shadow:0 0 18px rgba(140,123,255,.35)!important}
 .lc-blatt h3{font-family:'Cormorant Garamond',Georgia,serif;font-weight:600;font-size:26px;margin:0;color:#fff}
 @media (min-width:820px){.lc-korbleiste{left:calc(50% + 60px)}}
+#lc-pill{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(max(12px,env(safe-area-inset-bottom)) + 74px);z-index:35;display:flex;align-items:center;gap:8px;padding:6px 14px;min-height:30px;border-radius:999px;font-size:11.5px;letter-spacing:.02em;color:#e9e9ee;background:rgba(10,10,14,.78);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);white-space:nowrap;cursor:pointer}
+#lc-pill b{font-weight:700}
+#lc-pill .punkt{width:8px;height:8px;border-radius:50%}
+#lc-pill.auf{border:1px solid rgba(52,199,123,.7);box-shadow:0 0 18px rgba(52,199,123,.35)}
+#lc-pill.auf .punkt{background:#34C77B;box-shadow:0 0 10px #34C77B;animation:lcpuls 2s infinite}
+#lc-pill.auf b{color:#7FE0AE}
+#lc-pill.zu{border:1px solid rgba(255,90,95,.6);box-shadow:0 0 14px rgba(255,90,95,.25)}
+#lc-pill.zu .punkt{background:#FF5A5F;box-shadow:0 0 8px #FF5A5F}
+#lc-pill.zu b{color:#FF8A8D}
+@keyframes lcpuls{0%,100%{opacity:1}50%{opacity:.35}}
+@media (min-width:820px){#lc-pill{left:auto;right:24px;transform:none;bottom:24px}}
 `;
     document.head.appendChild(st);
     if (!document.querySelector('link[href*="Cormorant"]')) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&display=swap'; document.head.appendChild(l); }
@@ -79,9 +90,9 @@
     if (!B.daten) return `<div class="lc"><div class="lc-kopf"><img class="lc-logo" src="bilder/lc-logo.png" alt="LiquidClouds"><h2>LiquidClouds Bar</h2></div><div class="lc-hinweis" style="text-align:center;margin-top:14px">Die Getränkekarte ist gleich da.</div></div>`;
     const ab18 = !!B.daten.ab18, auf = offen();
     const kats = [...new Set(artikel().map((a) => a.kategorie))];
-    const zeile = (a) => { const gesperrt = false, n = B.korb[a.id] || 0;
+    const zeile = (a) => { const gesperrt = a.aktiv === false, n = B.korb[a.id] || 0;
       return `<div class="lc-zeile ${gesperrt ? 'lc-gesperrt' : ''}">
-        <div style="flex:1;min-width:0"><div class="lc-name">${esc(a.name)}</div>${a.zutaten ? `<div class="lc-zut">${esc(a.zutaten)}</div>` : ''}${gesperrt ? '<div class="lc-zut" style="color:#FFB4B6">ab 18 · Ausweis-Check an der Bar</div>' : ''}</div>
+        <div style="flex:1;min-width:0"><div class="lc-name">${esc(a.name)}</div>${a.zutaten ? `<div class="lc-zut">${esc(a.zutaten)}</div>` : ''}${gesperrt ? '<div class="lc-zut" style="color:#FFB4B6">gerade aus</div>' : ''}</div>
         <span class="lc-preis">${eur(a.preis)}</span>
         ${auf && !gesperrt ? `${n ? `<button class="lc-plus" data-bar-minus="${a.id}" aria-label="Weniger">−</button><span class="lc-menge">${n}</span>` : ''}<button class="lc-plus ${n ? '' : 'voll'}" data-bar-plus="${a.id}" aria-label="${esc(a.name)} hinzufügen">+</button>` : ''}
       </div>`; };
@@ -145,6 +156,9 @@
       ${sofortOffen.length ? `<div class="mono" style="margin-top:16px">BARZAHLUNG NOCH NICHT KASSIERT</div><div class="liste" style="margin-top:6px">${sofortOffen.map((b) => karte(b, `<button class="primaer" data-bar-bezahlt="${b.id}">Bar kassiert</button>`)).join('')}</div>` : ''}
       <div class="mono" style="margin-top:16px">DECKEL (SERVIERT, NOCH NICHT ABGERECHNET)</div>
       <div class="liste" style="margin-top:6px">${Object.entries(deckel).map(([id, d]) => `<div class="karte zeile" style="padding:10px 12px"><span><b>${esc(d.name)}</b> <span class="hinweis">${esc(d.kn || '')} · ${d.n} ${d.n === 1 ? 'Bestellung' : 'Bestellungen'}</span></span><span class="zeile" style="gap:8px"><b>${eur(d.summe)}</b><button data-bar-abrechnen="${id}" style="min-height:36px">Abrechnen</button></span></div>`).join('') || '<div class="karte hinweis">Keine offenen Deckel.</div>'}</div>
+      <div class="mono" style="margin-top:18px">GETRÄNKEKARTE · VERFÜGBARKEIT</div>
+      <div class="hinweis" style="margin-top:2px">Was aus ist, sehen Kunden als „gerade aus“ und können es nicht bestellen.</div>
+      ${[...new Set(artikel().map((a) => a.kategorie))].map((k) => `<div class="hinweis" style="margin-top:10px;font-weight:600">${esc(k)}</div><div class="chips" style="margin-top:4px">${artikel().filter((a) => a.kategorie === k).map((a) => `<button data-bar-art="${a.id}" data-an="${a.aktiv === false ? '1' : '0'}" style="min-height:38px;${a.aktiv === false ? 'opacity:.55;text-decoration:line-through' : 'border-color:rgba(127,224,174,.55)'}">${a.aktiv === false ? '✕ ' : '● '}${esc(a.name)}</button>`).join('')}</div>`).join('')}
       <div class="hinweis" style="margin-top:8px">Abrechnen: zuerst die LiquidClouds-Rechnung erstellen (RN_xxx_LC), dann hier die Nummer eintragen. Die Bestellungen gelten danach als bezahlt.</div>`;
   }
 
@@ -156,14 +170,24 @@
       <div class="karte zeile" style="margin-top:8px;padding:10px 12px"><span><b>Deckel erlaubt</b><br><span class="hinweis">${dOk ? 'Kunde darf auf Deckel bestellen (Monatsrechnung LiquidClouds)' : 'Aus: Kunde zahlt nur sofort bar'}${B.daten.admin ? '' : ' · nur Cem kann das ändern'}</span></span>${B.daten.admin ? `<button data-bar-deckel="${kundeId}" data-an="${dOk ? '0' : '1'}" class="${dOk ? '' : 'primaer'}" style="min-height:40px">${dOk ? 'Deckel sperren' : 'Deckel freigeben'}</button>` : ''}</div>`;
   }
 
-  window.CS_BAR = { laden, startKarte, kunde, teamKarte, team, akte };
+  function pill() {
+    let el = document.getElementById('lc-pill');
+    if (!B.daten) { if (el) el.remove(); return; }
+    if (!el) { el = document.createElement('button'); el.id = 'lc-pill'; el.setAttribute('data-bar-pill', ''); document.body.appendChild(el); }
+    const auf = offen();
+    el.className = auf ? 'auf' : 'zu';
+    el.innerHTML = `<span class="punkt"></span>Getränkeservice · LiquidClouds Bar <b>${auf ? 'geöffnet' : 'geschlossen'}</b>`;
+  }
+  const altesLaden = laden;
+  async function ladenMitPill() { await altesLaden(); pill(); }
+  window.CS_BAR = { laden: ladenMitPill, startKarte, kunde, teamKarte, team, akte };
 
   // ---------- Aktionen ----------
-  const neu = async () => { await laden(); C.render(); };
+  const neu = async () => { await ladenMitPill(); C.render(); };
   window.addEventListener('input', (e) => { if (e.target.matches('[data-bar-notiz]')) B.notiz = e.target.value; }, true);
   window.addEventListener('change', (e) => { if (e.target.matches('[data-bar-raum]')) B.raum = e.target.value; }, true);
   window.addEventListener('click', async (e) => {
-    const t = e.target.closest('[data-bar-korb],[data-bar-blattzu],[data-bar-tab],[data-bar-plus],[data-bar-minus],[data-bar-zahlart],[data-bar-bestellen],[data-bar-storno],[data-bar-toggle],[data-bar-serviert],[data-bar-servbez],[data-bar-tstorno],[data-bar-bezahlt],[data-bar-abrechnen],[data-bar-ab18],[data-bar-deckel]');
+    const t = e.target.closest('[data-bar-korb],[data-bar-blattzu],[data-bar-tab],[data-bar-plus],[data-bar-minus],[data-bar-zahlart],[data-bar-bestellen],[data-bar-storno],[data-bar-toggle],[data-bar-serviert],[data-bar-servbez],[data-bar-tstorno],[data-bar-bezahlt],[data-bar-abrechnen],[data-bar-ab18],[data-bar-deckel],[data-bar-art],[data-bar-pill]');
     if (!t) return;
     e.stopImmediatePropagation(); const d = t.dataset;
     try {
@@ -190,6 +214,8 @@
         const rn = (prompt('Rechnungsnummer LiquidClouds (z. B. RN_051_LC):', 'RN_') || '').trim(); if (!rn || rn === 'RN_') return;
         const s = await rpc('bar_abrechnen', { p_kunde: d.barAbrechnen, p_rechnung: rn }); C.toast(`Abgerechnet: ${eur(s)} · ${rn}`); return neu();
       }
+      if (d.barArt) { await rpc('bar_artikel_setzen', { p_id: d.barArt, p_aktiv: d.an === '1' }); return neu(); }
+      if ('barPill' in d) { if (S.sicht === 'intern') { S.iTab = 'mehr'; S.mTab = 'bar'; S.akte = null; } else if (S.sicht === 'kunde') { S.kTab = 'bar'; } else { C.toast(offen() ? 'Die Bar ist geöffnet – bestellen direkt an der Bar.' : 'Die Bar ist gerade geschlossen.'); return; } C.render(); window.scrollTo(0, 0); return; }
       if (d.barDeckel) { await rpc('bar_deckel_setzen', { p_kunde: d.barDeckel, p_an: d.an === '1' }); C.toast(d.an === '1' ? 'Deckel freigegeben.' : 'Deckel gesperrt.'); return neu(); }
       if (d.barAb18) { await rpc('bar_ab18_setzen', { p_kunde: d.barAb18, p_an: d.an === '1' }); return neu(); }
     } catch (err) { t.disabled = false; B.meldung = fehler(err); C.toast(fehler(err)); C.render(); }
