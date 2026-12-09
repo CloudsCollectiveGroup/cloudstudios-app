@@ -4,7 +4,7 @@
 (() => {
   const C = window.CS; if (!C) return;
   const S = C.S, esc = C.esc;
-  const B = { selbst: false, daten: null, korb: {}, zahlart: 'sofort', notiz: '', meldung: '', blatt: false, raum: '' };
+  const B = { kat: {}, selbst: false, daten: null, korb: {}, zahlart: 'sofort', notiz: '', meldung: '', blatt: false, raum: '' };
   const RAEUME = ['Studio 1', 'Basement Studio 3', 'BlackClouds Studio 4', 'BlackClouds Studio 5', 'Lounge / Chill-Area', 'Küche'];
   const eur = (n) => (+n || 0).toFixed(2).replace('.', ',') + ' €';
   const zeit = (iso) => new Intl.DateTimeFormat('de-DE', { timeZone: 'Europe/Berlin', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).format(new Date(iso));
@@ -94,6 +94,14 @@
 .lc-dash{background:radial-gradient(120% 120% at 0% 0%,rgba(140,123,255,.22),rgba(5,5,10,.85) 60%);border:1px solid rgba(255,90,95,.45)}
 .lc-dash.auf{border-color:rgba(52,199,123,.65);box-shadow:0 0 26px rgba(52,199,123,.22)}
 .lc-dash-logo{width:64px;height:64px;border-radius:50%;flex:none;box-shadow:0 0 26px rgba(140,123,255,.45)}
+.lc .lc-katkopf{all:unset;box-sizing:border-box;width:100%;display:flex;align-items:flex-end;justify-content:space-between;gap:10px;cursor:pointer;padding:6px 0 10px;border-bottom:1px solid rgba(140,123,255,.28)}
+.lc .lc-katkopf .lc-kat{margin:18px 0 0}
+.lc .lc-katinfo{font-size:11px;letter-spacing:.12em;color:#a9a9b3;white-space:nowrap;display:flex;align-items:center;gap:6px}
+.lc .lc-katinfo b{color:#C9BEFF}
+.lc .lc-katinfo .pfeil{font-size:16px;color:#9C8FFF;transition:transform .2s;display:inline-block}
+.lc .lc-katkopf.auf .pfeil{transform:rotate(180deg)}
+.lc .lc-katliste{animation:lcauf .18s ease-out}
+@keyframes lcauf{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
 @keyframes lcpuls{0%,100%{opacity:1}50%{opacity:.35}}
 @media (min-width:820px){#lc-pill{left:auto;right:24px;transform:none;bottom:24px}}
 `;
@@ -120,7 +128,8 @@
         <div class="lc-status ${auf ? 'auf' : ''}">${auf ? '● GEÖFFNET' : 'GERADE GESCHLOSSEN'}</div>
         ${rabatt() ? `<div class="lc-hinweis" style="margin-top:8px;color:#C9BEFF">Dein Vorteil: ${rabatt()} % auf alle Getränke</div>` : ''}
         ${auf ? '' : '<div class="lc-hinweis" style="margin-top:10px">Sobald die Bar öffnet, siehst du es auf der Startseite und kannst hier bestellen.</div>'}</div>
-      ${kats.map((k) => `<div class="lc-kat">${katTitel(k)}</div>${artikel().filter((a) => a.kategorie === k).map(zeile).join('')}`).join('')}
+      ${kats.map((k) => { const L = artikel().filter((a) => a.kategorie === k), auf2 = !!B.kat[k], n = L.reduce((x, a) => x + (B.korb[a.id] || 0), 0), ab = Math.min(...L.map((a) => +a.preis));
+        return `<button class="lc-katkopf ${auf2 ? 'auf' : ''}" data-bar-kat="${esc(k)}" aria-expanded="${auf2}"><span class="lc-kat">${katTitel(k)}</span><span class="lc-katinfo">${n ? `<b>${n}</b> · ` : ''}ab ${eur(ab)}<span class="pfeil">⌄</span></span></button>${auf2 ? `<div class="lc-katliste">${L.map(zeile).join('')}</div>` : ''}`; }).join('')}
       <div class="lc-kat" style="font-size:20px;margin-top:30px">${deckelOk() || dSumme ? 'Mein Deckel' : 'Meine Bestellungen'}</div>
       ${deckelOk() || dSumme ? `<div class="lc-zeile"><span style="flex:1" class="lc-zut">Offen · Monatsrechnung von LiquidClouds</span><span class="lc-preis" style="color:#C9BEFF;font-weight:600">${eur(dSumme)}</span></div>` : '<div class="lc-zut" style="padding:6px 0">Du zahlst bar, wenn wir dein Getränk bringen.</div>'}
       ${meine.map((b) => `<div class="lc-zeile" style="align-items:flex-start"><div style="flex:1;min-width:0"><div style="font-size:13px;color:#f2f2f4">${esc(posText(b))}</div><div class="lc-zut">${zeit(b.am)} · ${b.zahlart === 'deckel' ? 'Deckel' : 'bar'}${b.bezahlt ? ' · bezahlt' : ''}</div></div><div style="text-align:right"><div class="lc-preis">${eur(b.summe)}</div><div class="lc-zut" style="color:${STATUS[b.status][1]}">${STATUS[b.status][0]}</div>${b.status === 'offen' ? `<button data-bar-storno="${b.id}" style="min-height:28px;font-size:11px;margin-top:4px;padding:0 8px">Stornieren</button>` : ''}</div></div>`).join('')}
@@ -224,7 +233,7 @@
   window.addEventListener('input', (e) => { if (e.target.matches('[data-bar-notiz]')) B.notiz = e.target.value; }, true);
   window.addEventListener('change', (e) => { if (e.target.matches('[data-bar-raum]')) B.raum = e.target.value; }, true);
   window.addEventListener('click', async (e) => {
-    const t = e.target.closest('[data-bar-korb],[data-bar-blattzu],[data-bar-tab],[data-bar-plus],[data-bar-minus],[data-bar-zahlart],[data-bar-bestellen],[data-bar-storno],[data-bar-toggle],[data-bar-serviert],[data-bar-servbez],[data-bar-tstorno],[data-bar-bezahlt],[data-bar-abrechnen],[data-bar-ab18],[data-bar-deckel],[data-bar-art],[data-bar-pill],[data-bar-rabatt],[data-bar-selbst],[data-bar-selbstzu]');
+    const t = e.target.closest('[data-bar-korb],[data-bar-blattzu],[data-bar-tab],[data-bar-plus],[data-bar-minus],[data-bar-zahlart],[data-bar-bestellen],[data-bar-storno],[data-bar-toggle],[data-bar-serviert],[data-bar-servbez],[data-bar-tstorno],[data-bar-bezahlt],[data-bar-abrechnen],[data-bar-ab18],[data-bar-deckel],[data-bar-art],[data-bar-pill],[data-bar-rabatt],[data-bar-selbst],[data-bar-selbstzu],[data-bar-kat]');
     if (!t) return;
     e.stopImmediatePropagation(); const d = t.dataset;
     try {
@@ -252,6 +261,7 @@
         const s = await rpc('bar_abrechnen', { p_kunde: d.barAbrechnen, p_rechnung: rn }); C.toast(`Abgerechnet: ${eur(s)} · ${rn}`); return neu();
       }
       if (d.barRabatt) { await rpc('bar_rabatt_setzen', { p_nutzer: d.barRabatt, p_prozent: d.an === '1' ? 25 : 0 }); return neu(); }
+      if (d.barKat) { B.kat[d.barKat] = !B.kat[d.barKat]; return zeigen(); }
       if ('barSelbst' in d) { B.selbst = true; B.korb = {}; return zeigen(); }
       if ('barSelbstzu' in d) { B.selbst = false; B.blatt = false; B.korb = {}; return zeigen(); }
       if (d.barArt) { await rpc('bar_artikel_setzen', { p_id: d.barArt, p_aktiv: d.an === '1' }); return neu(); }
