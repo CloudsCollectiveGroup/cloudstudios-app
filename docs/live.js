@@ -301,7 +301,8 @@
     if (!VS.aktiv) { if (el) el.remove(); return; }
     if (!el) { el = document.createElement('div'); el.id = 'live-vorschau-band'; document.body.appendChild(el); }
     const k = S.kunden[VS.aktiv.konto];
-    const wer = VS.aktiv.art.startsWith('p:') ? '' : ' · ' + (k ? `${k.name}${k.kn && k.kn !== '—' ? ' (' + k.kn + ')' : ''}` : '');
+    const pz = VS.aktiv.art.startsWith('p:') ? (S.zugaenge || []).find((z) => z.id === VS.aktiv.konto) : null;
+    const wer = VS.aktiv.art.startsWith('p:') ? (pz ? ' · ' + pz.name : '') : ' · ' + (k ? `${k.name}${k.kn && k.kn !== '—' ? ' (' + k.kn + ')' : ''}` : '');
     el.innerHTML = `<div style="position:fixed;left:50%;top:calc(8px + env(safe-area-inset-top));transform:translateX(-50%);z-index:55;display:flex;align-items:center;gap:6px;width:max-content;padding:6px 6px 6px 14px;border-radius:999px;background:rgba(12,16,28,.92);border:1px solid rgba(123,189,255,.6);box-shadow:0 8px 30px rgba(0,0,0,.5);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);font-size:12px;max-width:calc(100vw - 20px)">
       <span style="flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"><b style="color:#7BBDFF">Vorschau</b> · ${C.esc(VARTEN.find((x) => x[0] === VS.aktiv.art)[1])}${C.esc(wer)} · nur ansehen</span>
       <button data-live-vorschau style="flex:none;min-height:32px;padding:0 10px;border-radius:999px;font-size:12px">Wechseln</button>
@@ -317,7 +318,9 @@
         <div class="zeile" style="align-items:center"><h3 style="font-size:20px;margin:0">Ansicht wechseln</h3><button data-vs-zu style="margin-left:auto;width:40px;min-height:40px;padding:0">✕</button></div>
         <div class="hinweis" style="margin:6px 0 14px">So sieht die App für andere aus. Nur ansehen: In der Vorschau wird nichts gebucht, bestellt oder gespeichert.</div>
         <div class="liste" style="gap:6px">${VARTEN.map(([id, l]) => `<button data-vs-art="${id}" class="${VS.art === id ? 'aktiv' : ''}" style="justify-content:flex-start;text-align:left;min-height:46px">${C.esc(l)}</button>`).join('')}</div>
-        ${VS.art.startsWith('p:') ? '' : `<label style="margin-top:14px">Konto<select data-vs-konto style="min-height:48px"><option value="">Beispielkonto (ohne Guthaben)</option>${konten.map(([id, k]) => `<option value="${id}" ${VS.konto === id ? 'selected' : ''}>${C.esc(k.name)} · ${C.esc(k.kn)}</option>`).join('')}</select></label>
+        ${VS.art.startsWith('p:') ? (() => { const zg = (S.zugaenge || []).filter((z) => z.partner === VS.art.slice(2));
+          return `<label style="margin-top:14px">Zugang<select data-vs-konto style="min-height:48px"><option value="">Alle Zugänge (allgemeine Partner-Ansicht)</option>${zg.map((z) => `<option value="${z.id}" ${VS.konto === z.id ? 'selected' : ''}>${C.esc(z.name)}</option>`).join('')}</select></label>
+          <div class="hinweis" style="margin-top:4px">${zg.length} ${zg.length === 1 ? 'Zugang' : 'Zugänge'} bei ${C.esc(C.PARTNER?.[VS.art.slice(2)]?.name || '')}. Einzelne Rechte pro Person folgen.</div>`; })() : `<label style="margin-top:14px">Konto<select data-vs-konto style="min-height:48px"><option value="">Beispielkonto (ohne Guthaben)</option>${konten.map(([id, k]) => `<option value="${id}" ${VS.konto === id ? 'selected' : ''}>${C.esc(k.name)} · ${C.esc(k.kn)}</option>`).join('')}</select></label>
         <div class="hinweis" style="margin-top:4px">${konten.length ? 'Echtes Konto zeigt echtes Guthaben und echte Buchungen.' : 'Noch kein passendes Konto angelegt – das Beispielkonto zeigt die Ansicht ohne Guthaben.'}</div>`}
         <div class="zeile" style="gap:8px;margin-top:16px">${VS.aktiv ? '<button data-vs-ende style="flex:1;min-height:50px">Zurück zu meiner Ansicht</button>' : ''}<button class="primaer" data-vs-los style="flex:1;min-height:50px">Ansicht öffnen</button></div>
       </div></div>`;
