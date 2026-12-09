@@ -4,13 +4,13 @@
 (() => {
   const C = window.CS; if (!C) return;
   const S = C.S, esc = C.esc;
-  const B = { daten: null, korb: {}, zahlart: 'deckel', notiz: '', meldung: '', blatt: false, raum: '' };
+  const B = { daten: null, korb: {}, zahlart: 'sofort', notiz: '', meldung: '', blatt: false, raum: '' };
   const RAEUME = ['Studio 1', 'Basement Studio 3', 'BlackClouds Studio 4', 'BlackClouds Studio 5', 'Lounge / Chill-Area', 'Küche'];
   const eur = (n) => (+n || 0).toFixed(2).replace('.', ',') + ' €';
   const zeit = (iso) => new Intl.DateTimeFormat('de-DE', { timeZone: 'Europe/Berlin', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).format(new Date(iso));
   const rpc = async (name, args) => { const { data, error } = await window.CS_SB.rpc(name, args); if (error) throw error; return data; };
   const TEXT = { BAR_GESCHLOSSEN: 'Die Bar ist gerade geschlossen.', NUR_AB_18: 'Alkohol erst nach Ausweis-Check 18+. Sprich uns an der Bar an.',
-    NICHTS_BESTELLT: 'Bitte etwas auswählen.', KEIN_ZUGRIFF: 'Dafür fehlt die Berechtigung.', SCHON_BEZAHLT: 'Schon bezahlt, Storno nicht möglich.', RECHNUNG_FEHLT: 'Bitte Rechnungsnummer angeben.' };
+    NICHTS_BESTELLT: 'Bitte etwas auswählen.', DECKEL_NICHT_FREIGEGEBEN: 'Deckel ist für dein Konto nicht freigeschaltet. Bitte sofort bar zahlen.', KEIN_ZUGRIFF: 'Dafür fehlt die Berechtigung.', SCHON_BEZAHLT: 'Schon bezahlt, Storno nicht möglich.', RECHNUNG_FEHLT: 'Bitte Rechnungsnummer angeben.' };
   const fehler = (e) => { const m = String(e?.message || e || ''); return TEXT[m.split(':')[0]] || m || 'Fehler.'; };
 
   async function laden() {
@@ -18,6 +18,9 @@
     try { B.daten = await rpc('bar_daten'); } catch (_) { B.daten = null; }
   }
   const offen = () => !!B.daten?.offen;
+  // Deckel nur mit Freigabe durch den Admin (in der Admin-Vorschau: Freigabe des angesehenen Kontos)
+  const deckelOk = () => B.daten?.team ? (B.daten.deckel_kunden || []).includes(S.kunde) : !!B.daten?.deckel_erlaubt;
+  const zahlart = () => deckelOk() ? B.zahlart : 'sofort';
   const artikel = () => B.daten?.artikel || [];
   const art = (id) => artikel().find((a) => a.id === id);
   const korbListe = () => Object.entries(B.korb).filter(([id, n]) => n > 0 && art(id)).map(([id, n]) => ({ a: art(id), n }));
@@ -76,7 +79,7 @@
     if (!B.daten) return `<div class="lc"><div class="lc-kopf"><img class="lc-logo" src="bilder/lc-logo.png" alt="LiquidClouds"><h2>LiquidClouds Bar</h2></div><div class="lc-hinweis" style="text-align:center;margin-top:14px">Die Getränkekarte ist gleich da.</div></div>`;
     const ab18 = !!B.daten.ab18, auf = offen();
     const kats = [...new Set(artikel().map((a) => a.kategorie))];
-    const zeile = (a) => { const gesperrt = a.alkohol && !ab18, n = B.korb[a.id] || 0;
+    const zeile = (a) => { const gesperrt = false, n = B.korb[a.id] || 0;
       return `<div class="lc-zeile ${gesperrt ? 'lc-gesperrt' : ''}">
         <div style="flex:1;min-width:0"><div class="lc-name">${esc(a.name)}</div>${a.zutaten ? `<div class="lc-zut">${esc(a.zutaten)}</div>` : ''}${gesperrt ? '<div class="lc-zut" style="color:#FFB4B6">ab 18 · Ausweis-Check an der Bar</div>' : ''}</div>
         <span class="lc-preis">${eur(a.preis)}</span>
@@ -91,8 +94,8 @@
         <div class="lc-status ${auf ? 'auf' : ''}">${auf ? '● GEÖFFNET' : 'GERADE GESCHLOSSEN'}</div>
         ${auf ? '' : '<div class="lc-hinweis" style="margin-top:10px">Sobald die Bar öffnet, siehst du es auf der Startseite und kannst hier bestellen.</div>'}</div>
       ${kats.map((k) => `<div class="lc-kat">${katTitel(k)}</div>${artikel().filter((a) => a.kategorie === k).map(zeile).join('')}`).join('')}
-      <div class="lc-kat" style="font-size:20px;margin-top:30px">Mein Deckel</div>
-      <div class="lc-zeile"><span style="flex:1" class="lc-zut">Offen · Monatsrechnung von LiquidClouds</span><span class="lc-preis" style="color:#C9BEFF;font-weight:600">${eur(dSumme)}</span></div>
+      <div class="lc-kat" style="font-size:20px;margin-top:30px">${deckelOk() || dSumme ? 'Mein Deckel' : 'Meine Bestellungen'}</div>
+      ${deckelOk() || dSumme ? `<div class="lc-zeile"><span style="flex:1" class="lc-zut">Offen · Monatsrechnung von LiquidClouds</span><span class="lc-preis" style="color:#C9BEFF;font-weight:600">${eur(dSumme)}</span></div>` : '<div class="lc-zut" style="padding:6px 0">Du zahlst bar, wenn wir dein Getränk bringen.</div>'}
       ${meine.map((b) => `<div class="lc-zeile" style="align-items:flex-start"><div style="flex:1;min-width:0"><div style="font-size:13px;color:#f2f2f4">${esc(posText(b))}</div><div class="lc-zut">${zeit(b.am)} · ${b.zahlart === 'deckel' ? 'Deckel' : 'bar'}${b.bezahlt ? ' · bezahlt' : ''}</div></div><div style="text-align:right"><div class="lc-preis">${eur(b.summe)}</div><div class="lc-zut" style="color:${STATUS[b.status][1]}">${STATUS[b.status][0]}</div>${b.status === 'offen' ? `<button data-bar-storno="${b.id}" style="min-height:28px;font-size:11px;margin-top:4px;padding:0 8px">Stornieren</button>` : ''}</div></div>`).join('')}
       <div class="lc-hinweis" style="margin-top:16px;text-align:center">Getränke von LiquidClouds UG (haftungsbeschränkt) · Alkohol nur ab 18</div>
     </div>
@@ -108,7 +111,7 @@
       </div>
       <div class="zeile" style="margin-top:12px"><b style="font-size:16px">Summe</b><b style="font-size:18px;color:#C9BEFF">${eur(summe)}</b></div>
       <div class="mono" style="margin-top:14px">WIE MÖCHTEST DU ZAHLEN?</div>
-      <div class="liste" style="margin-top:6px;gap:6px">${[['deckel', 'Auf meinen Deckel', 'Kommt auf deinen Zettel. Abrechnung zum Monatsende per Rechnung von LiquidClouds.'], ['sofort', 'Sofort bar zahlen', 'Du zahlst in bar, wenn wir das Getränk bringen. Karte geht leider nicht.']].map(([id, l, h]) => `<button data-bar-zahlart="${id}" class="${B.zahlart === id ? 'aktiv' : ''}" style="text-align:left;justify-content:flex-start;padding:10px 14px;min-height:56px;display:block"><b>${l}</b><br><span style="font-size:12px;opacity:.8;font-weight:400">${h}</span></button>`).join('')}</div>
+      <div class="liste" style="margin-top:6px;gap:6px">${[...(deckelOk() ? [['deckel', 'Auf meinen Deckel', 'Kommt auf deinen Zettel. Abrechnung zum Monatsende per Rechnung von LiquidClouds.']] : []), ['sofort', 'Sofort bar zahlen', 'Du zahlst in bar, wenn wir das Getränk bringen. Karte geht leider nicht.']].map(([id, l, h]) => `<button data-bar-zahlart="${id}" class="${zahlart() === id ? 'aktiv' : ''}" style="text-align:left;justify-content:flex-start;padding:10px 14px;min-height:56px;display:block"><b>${l}</b><br><span style="font-size:12px;opacity:.8;font-weight:400">${h}</span></button>`).join('')}</div>
       <div class="mono" style="margin-top:14px">WOHIN BRINGEN WIR ES?</div>
       ${B.daten.raum_jetzt ? `<div class="karte zeile" style="margin-top:6px;padding:10px 12px;border-color:rgba(140,123,255,.45)"><span>📍 <b>${esc(B.daten.raum_jetzt)}</b></span><span class="hinweis">aus deiner laufenden Session</span></div>`
         : `<label style="margin-top:6px">Raum<select data-bar-raum style="min-height:46px"><option value="">Bitte wählen</option>${RAEUME.map((r) => `<option ${B.raum === r ? 'selected' : ''}>${r}</option>`).join('')}</select></label>`}
@@ -147,9 +150,10 @@
 
   function akte(kundeId) {
     if (!B.daten || !B.daten.team || !kundeId) return '';
-    const an = (B.daten.ab18_kunden || []).includes(kundeId);
     const d = deckelOffen(kundeId).reduce((a, b) => a + +b.summe, 0);
-    return `<div class="karte zeile" style="margin-top:12px;padding:10px 12px"><span><b>LiquidClouds Bar</b><br><span class="hinweis">Deckel offen ${eur(d)} · Alkohol ${an ? 'freigegeben (18+)' : 'gesperrt'}</span></span><button data-bar-ab18="${kundeId}" data-an="${an ? '0' : '1'}" style="min-height:40px">${an ? '18+ zurücknehmen' : 'Ausweis 18+ geprüft'}</button></div>`;
+    const dOk = (B.daten.deckel_kunden || []).includes(kundeId);
+    return `<div class="karte zeile" style="margin-top:12px;padding:10px 12px"><span><b>LiquidClouds Bar</b><br><span class="hinweis">Deckel offen ${eur(d)}</span></span></div>
+      <div class="karte zeile" style="margin-top:8px;padding:10px 12px"><span><b>Deckel erlaubt</b><br><span class="hinweis">${dOk ? 'Kunde darf auf Deckel bestellen (Monatsrechnung LiquidClouds)' : 'Aus: Kunde zahlt nur sofort bar'}${B.daten.admin ? '' : ' · nur Cem kann das ändern'}</span></span>${B.daten.admin ? `<button data-bar-deckel="${kundeId}" data-an="${dOk ? '0' : '1'}" class="${dOk ? '' : 'primaer'}" style="min-height:40px">${dOk ? 'Deckel sperren' : 'Deckel freigeben'}</button>` : ''}</div>`;
   }
 
   window.CS_BAR = { laden, startKarte, kunde, teamKarte, team, akte };
@@ -159,7 +163,7 @@
   window.addEventListener('input', (e) => { if (e.target.matches('[data-bar-notiz]')) B.notiz = e.target.value; }, true);
   window.addEventListener('change', (e) => { if (e.target.matches('[data-bar-raum]')) B.raum = e.target.value; }, true);
   window.addEventListener('click', async (e) => {
-    const t = e.target.closest('[data-bar-korb],[data-bar-blattzu],[data-bar-tab],[data-bar-plus],[data-bar-minus],[data-bar-zahlart],[data-bar-bestellen],[data-bar-storno],[data-bar-toggle],[data-bar-serviert],[data-bar-servbez],[data-bar-tstorno],[data-bar-bezahlt],[data-bar-abrechnen],[data-bar-ab18]');
+    const t = e.target.closest('[data-bar-korb],[data-bar-blattzu],[data-bar-tab],[data-bar-plus],[data-bar-minus],[data-bar-zahlart],[data-bar-bestellen],[data-bar-storno],[data-bar-toggle],[data-bar-serviert],[data-bar-servbez],[data-bar-tstorno],[data-bar-bezahlt],[data-bar-abrechnen],[data-bar-ab18],[data-bar-deckel]');
     if (!t) return;
     e.stopImmediatePropagation(); const d = t.dataset;
     try {
@@ -173,7 +177,7 @@
         const pos = korbListe().map((p) => ({ id: p.a.id, menge: p.n })); if (!pos.length) return;
         if (!B.daten.raum_jetzt && !B.raum) { B.meldung = 'Bitte wähle, wohin wir bringen sollen.'; return C.render(); }
         t.disabled = true;
-        await rpc('bar_bestellen', { p_positionen: pos, p_zahlart: B.zahlart, p_notiz: B.notiz || null, p_raum: B.raum || null });
+        await rpc('bar_bestellen', { p_positionen: pos, p_zahlart: zahlart(), p_notiz: B.notiz || null, p_raum: B.raum || null });
         B.korb = {}; B.notiz = ''; B.blatt = false; B.meldung = ''; C.toast('Bestellung ist raus – wir bringen sie dir.'); return neu();
       }
       if (d.barStorno) { if (!confirm('Bestellung stornieren?')) return; await rpc('bar_status_setzen', { p_id: +d.barStorno, p_status: 'storniert' }); C.toast('Storniert.'); return neu(); }
@@ -186,6 +190,7 @@
         const rn = (prompt('Rechnungsnummer LiquidClouds (z. B. RN_051_LC):', 'RN_') || '').trim(); if (!rn || rn === 'RN_') return;
         const s = await rpc('bar_abrechnen', { p_kunde: d.barAbrechnen, p_rechnung: rn }); C.toast(`Abgerechnet: ${eur(s)} · ${rn}`); return neu();
       }
+      if (d.barDeckel) { await rpc('bar_deckel_setzen', { p_kunde: d.barDeckel, p_an: d.an === '1' }); C.toast(d.an === '1' ? 'Deckel freigegeben.' : 'Deckel gesperrt.'); return neu(); }
       if (d.barAb18) { await rpc('bar_ab18_setzen', { p_kunde: d.barAb18, p_an: d.an === '1' }); return neu(); }
     } catch (err) { t.disabled = false; B.meldung = fehler(err); C.toast(fehler(err)); C.render(); }
   }, true);
