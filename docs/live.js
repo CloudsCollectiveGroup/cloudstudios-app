@@ -192,7 +192,7 @@
   async function laden() {
     if (ladeLauf) return ladeLauf;
     ladeLauf = (async () => {
-      try { const rueck = ICH && ICH.rolle !== 'kunde'; abbilden(await rpc('app_daten', rueck ? { p_von: new Date(Date.now() - 63 * 864e5).toISOString() } : {})); if (!rueck && ICH && ICH.rolle !== 'kunde') { abbilden(await rpc('app_daten', { p_von: new Date(Date.now() - 63 * 864e5).toISOString() })); } await abrechnungLaden(); C.render(); leiste(); if (S.kontoMeldung) C.meldung('f-konto-msg', S.kontoMeldung.t, S.kontoMeldung.ok); }
+      try { const rueck = ICH && ICH.rolle !== 'kunde'; abbilden(await rpc('app_daten', rueck ? { p_von: new Date(Date.now() - 63 * 864e5).toISOString() } : {})); if (!rueck && ICH && ICH.rolle !== 'kunde') { abbilden(await rpc('app_daten', { p_von: new Date(Date.now() - 63 * 864e5).toISOString() })); } await abrechnungLaden(); vorschauAnwenden(); C.render(); leiste(); if (S.kontoMeldung) C.meldung('f-konto-msg', S.kontoMeldung.t, S.kontoMeldung.ok); }
       finally { ladeLauf = null; }
     })();
     return ladeLauf;
@@ -233,8 +233,86 @@
     let el = document.getElementById('live-leiste');
     if (!el) { el = document.createElement('div'); el.id = 'live-leiste'; document.body.appendChild(el); }
     if (ICH) setTimeout(() => pushPruefen(), 1500);
-    el.innerHTML = ICH ? `<button data-live-push style="min-height:36px;padding:0 12px;border-radius:999px;font-size:12px;opacity:.85;margin-right:6px" title="Push-Mitteilungen">🔔 Mitteilungen</button><button data-live-aus style="min-height:36px;padding:0 12px;border-radius:999px;font-size:12px;opacity:.75" title="${C.esc(ICH.name)}">Abmelden</button>` : '';
+    el.innerHTML = ICH ? `${ICH.rolle === 'admin' ? `<button data-live-vorschau style="min-height:36px;padding:0 12px;border-radius:999px;font-size:12px;margin-right:6px;${VS.aktiv ? 'background:linear-gradient(180deg,#7BBDFF,#3E8EF0);color:#04101F;font-weight:700' : 'opacity:.85'}" title="Ansicht wechseln">👁 ${VS.aktiv ? 'Vorschau' : 'Ansicht'}</button>` : ''}<button data-live-push style="min-height:36px;padding:0 12px;border-radius:999px;font-size:12px;opacity:.85;margin-right:6px" title="Push-Mitteilungen">🔔 Mitteilungen</button><button data-live-aus style="min-height:36px;padding:0 12px;border-radius:999px;font-size:12px;opacity:.75" title="${C.esc(ICH.name)}">Abmelden</button>` : '';
   }
+
+
+  // ---------- Ansicht wechseln (nur Admin, nur ansehen) ----------
+  const VS = { aktiv: null, offen: false, art: 'paket', konto: '' };
+  const VARTEN = [
+    ['paket', 'Kunde · Credit-Paket'], ['mitglied', 'Kunde · Mitglied'], ['artist', 'Clouds Records · Artist'], ['producer', 'Clouds Records · Producer'],
+    ['p:blackclouds', 'Partner · BlackClouds (Studio 4 + 5)'], ['p:basement', 'Partner · Basement Studios (Studio 3)']
+  ];
+  const vKonten = (art) => Object.entries(S.kunden).filter(([id, k]) => id !== '__vorschau' && k.kn !== '—' && (
+    art === 'paket' ? !k.mitglied && !k.label : art === 'mitglied' ? !!k.mitglied : (art === 'artist' || art === 'producer') ? !!k.label : false));
+  function vorschauAnwenden() {
+    const v = VS.aktiv; if (!v) return;
+    if (v.art.startsWith('p:')) { S.sicht = 'partner'; S.partner = v.art.slice(2); S.pTab = S.pTab || 'uebersicht'; return; }
+    if (!v.konto || !S.kunden[v.konto]) {
+      v.konto = '__vorschau';
+      S.kunden.__vorschau = { name: 'Beispielkonto', kn: 'KN - 000', mail: '', tel: '—', status: 'Freigegeben', seit: '', notiz: '',
+        mitglied: v.art === 'mitglied' ? 'PA 202 · Vorschau' : null, label: (v.art === 'artist' || v.art === 'producer') ? 'Artist' : undefined };
+    }
+    S.sicht = 'kunde'; S.kunde = v.konto; S.labelBucher = v.art === 'producer';
+  }
+  function vorschauBanner() {
+    let el = document.getElementById('live-vorschau-band');
+    if (!VS.aktiv) { if (el) el.remove(); return; }
+    if (!el) { el = document.createElement('div'); el.id = 'live-vorschau-band'; document.body.appendChild(el); }
+    const k = S.kunden[VS.aktiv.konto];
+    const wer = VS.aktiv.art.startsWith('p:') ? '' : ' · ' + (k ? `${k.name}${k.kn && k.kn !== '—' ? ' (' + k.kn + ')' : ''}` : '');
+    el.innerHTML = `<div style="position:fixed;left:50%;top:calc(8px + env(safe-area-inset-top));transform:translateX(-50%);z-index:55;display:flex;align-items:center;gap:6px;width:max-content;padding:6px 6px 6px 14px;border-radius:999px;background:rgba(12,16,28,.92);border:1px solid rgba(123,189,255,.6);box-shadow:0 8px 30px rgba(0,0,0,.5);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);font-size:12px;max-width:calc(100vw - 20px)">
+      <span style="flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"><b style="color:#7BBDFF">Vorschau</b> · ${C.esc(VARTEN.find((x) => x[0] === VS.aktiv.art)[1])}${C.esc(wer)} · nur ansehen</span>
+      <button data-live-vorschau style="flex:none;min-height:32px;padding:0 10px;border-radius:999px;font-size:12px">Wechseln</button>
+      <button data-vs-ende style="flex:none;min-height:32px;padding:0 10px;border-radius:999px;font-size:12px;font-weight:700">Beenden</button></div>`;
+  }
+  function vorschauPanel() {
+    let el = document.getElementById('live-vorschau');
+    if (!VS.offen) { if (el) el.remove(); return; }
+    if (!el) { el = document.createElement('div'); el.id = 'live-vorschau'; document.body.appendChild(el); }
+    const konten = vKonten(VS.art);
+    el.innerHTML = `<div data-vs-zu style="position:fixed;inset:0;z-index:70;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center">
+      <div class="karte" style="width:min(520px,100%);border-radius:26px 26px 0 0;padding:20px 18px calc(24px + env(safe-area-inset-bottom));background:linear-gradient(180deg,rgba(22,28,44,.98),rgba(8,11,20,.99))">
+        <div class="zeile" style="align-items:center"><h3 style="font-size:20px;margin:0">Ansicht wechseln</h3><button data-vs-zu style="margin-left:auto;width:40px;min-height:40px;padding:0">✕</button></div>
+        <div class="hinweis" style="margin:6px 0 14px">So sieht die App für andere aus. Nur ansehen: In der Vorschau wird nichts gebucht, bestellt oder gespeichert.</div>
+        <div class="liste" style="gap:6px">${VARTEN.map(([id, l]) => `<button data-vs-art="${id}" class="${VS.art === id ? 'aktiv' : ''}" style="justify-content:flex-start;text-align:left;min-height:46px">${C.esc(l)}</button>`).join('')}</div>
+        ${VS.art.startsWith('p:') ? '' : `<label style="margin-top:14px">Konto<select data-vs-konto style="min-height:48px"><option value="">Beispielkonto (ohne Guthaben)</option>${konten.map(([id, k]) => `<option value="${id}" ${VS.konto === id ? 'selected' : ''}>${C.esc(k.name)} · ${C.esc(k.kn)}</option>`).join('')}</select></label>
+        <div class="hinweis" style="margin-top:4px">${konten.length ? 'Echtes Konto zeigt echtes Guthaben und echte Buchungen.' : 'Noch kein passendes Konto angelegt – das Beispielkonto zeigt die Ansicht ohne Guthaben.'}</div>`}
+        <div class="zeile" style="gap:8px;margin-top:16px">${VS.aktiv ? '<button data-vs-ende style="flex:1;min-height:50px">Zurück zu meiner Ansicht</button>' : ''}<button class="primaer" data-vs-los style="flex:1;min-height:50px">Ansicht öffnen</button></div>
+      </div></div>`;
+  }
+  function vorschauEnde() {
+    VS.aktiv = null; VS.offen = false; delete S.kunden.__vorschau;
+    S.sicht = 'intern'; S.labelBucher = !!ICH.label_bucher;
+    vorschauPanel(); vorschauBanner(); C.render(); leiste();
+  }
+  document.addEventListener('change', (e) => { if (e.target.matches('[data-vs-konto]')) VS.konto = e.target.value; }, true);
+  document.addEventListener('click', (e) => {
+    const t = e.target.closest('[data-live-vorschau],[data-vs-zu],[data-vs-art],[data-vs-los],[data-vs-ende]'); if (!t) return;
+    e.stopImmediatePropagation(); const d = t.dataset;
+    if ('liveVorschau' in d) { VS.offen = true; if (VS.aktiv) { VS.art = VS.aktiv.art; VS.konto = VS.aktiv.konto === '__vorschau' ? '' : VS.aktiv.konto; } vorschauPanel(); return; }
+    if ('vsZu' in d) { if (e.target === t || t.tagName === 'BUTTON') { VS.offen = false; vorschauPanel(); } return; }
+    if (d.vsArt) { VS.art = d.vsArt; VS.konto = ''; vorschauPanel(); return; }
+    if ('vsEnde' in d) { vorschauEnde(); return; }
+    if ('vsLos' in d) {
+      delete S.kunden.__vorschau;
+      VS.aktiv = { art: VS.art, konto: VS.konto }; VS.offen = false;
+      S.kTab = 'start'; S.pTab = 'uebersicht'; S.fuer = null;
+      vorschauAnwenden(); vorschauPanel(); C.render(); leiste(); vorschauBanner(); window.scrollTo(0, 0); return;
+    }
+  }, true);
+  // In der Vorschau: nur Blättern und Ansehen, keine Aktionen
+  const VS_ERLAUBT = new Set(['aktezu', 'detailzu', 'detail', 'ansicht', 'ktag', 'kftag', 'kptag', 'ktab', 'fstudio', 'fuer', 'fextra', 'galerie', 'raumzu', 'raum', 'raumbuchen',
+    'ptab', 'etab', 'mtab', 'ikal', 'itab', 'iart', 'bmodus', 'eart', 'egetraenk', 'esnacks', 'korbplus', 'korbminus', 'zu', 'gelesen', 'liveVorschau', 'vsZu', 'vsArt', 'vsLos', 'vsEnde']);
+  window.addEventListener('click', (e) => {
+    if (!VS.aktiv) return;
+    const t = e.target.closest('button,[data-detail]'); if (!t) return;
+    const keys = Object.keys(t.dataset);
+    if (!keys.length && t.type !== 'submit') return;
+    if (keys.length && keys.every((k) => VS_ERLAUBT.has(k))) return;
+    e.preventDefault(); e.stopImmediatePropagation(); C.toast('Vorschau – hier wird nichts ausgeführt.');
+  }, true);
+  window.addEventListener('submit', (e) => { if (!VS.aktiv) return; e.preventDefault(); e.stopImmediatePropagation(); C.toast('Vorschau – hier wird nichts gesendet.'); }, true);
 
   // ---------- Push-Mitteilungen ----------
   const PUSH_ARTEN = {

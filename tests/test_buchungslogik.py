@@ -14,7 +14,7 @@ def sh(cmd):
 
 def frische_db():
     sh(f'psql -h /tmp -p 5433 -U postgres -q -c "drop database if exists {DB}" -c "create database {DB}"')
-    for f in ("tests/00_supabase_stub.sql", "supabase/01_schema.sql", "supabase/03_app_daten.sql", "supabase/04_push.sql", "supabase/05_label.sql", "supabase/06_anfragen_erinnerung.sql", "supabase/07_label_fuer_artists.sql"):
+    for f in ("tests/00_supabase_stub.sql", "supabase/01_schema.sql", "supabase/03_app_daten.sql", "supabase/04_push.sql", "supabase/05_label.sql", "supabase/06_anfragen_erinnerung.sql", "supabase/07_label_fuer_artists.sql", "supabase/08_bonus_nur_studio1.sql"):
         sh(f"psql -h /tmp -p 5433 -U postgres -q -v ON_ERROR_STOP=1 -d {DB} -f {ROOT}/{f}")
 
 frische_db()
@@ -327,8 +327,9 @@ C.q("select credits_aufladen(%s,'bonus',4)", bon)
 bd = t(22, 10); bmo = bd.astimezone(tz).date().replace(day=1)
 summe_b = lambda: sum(float(b) for p_, x, m, b in C.q("select * from partner_abrechnung(%s)", bmo) if p_ == "basement")
 v = summe_b()
-check("Bonus-Credits in Studio 3 buchbar", BO.fehler("select credits_buchen('s3', %s, 2)", bd) is None)
+check("Bonus-Credits nicht in Studio 3 (seit 09.12.: nur Studio 1)", BO.fehler("select credits_buchen('s3', %s, 2)", bd) is not None)
 check("Bonus in Studio 3: keine Vergütung an Basement", abs(summe_b() - v) < 0.001, f"{v} → {summe_b()}")
+check("Bonus-Credits in Studio 1 buchbar", BO.fehler("select credits_buchen('s1', %s, 2)", bd) is None)
 check("Bonus-Credits nicht in Studio 4", BO.fehler("select credits_buchen('s4', %s, 1)", t(22, 15)) is not None)
 check("PA 230 nicht mehr aktiv (Basement verwaltet eigene Pauschalen)", su("select count(*) from tarife where id='PA 230' and aktiv")[0][0] == 0)
 check("Olga: Bewegungen = Kontostand nach Halb-Storno", abs(float(su("select coalesce(sum(credits),0) from bewegungen where kunde=%s", olga)[0][0]) - stand(C, olga)) < 0.001)
