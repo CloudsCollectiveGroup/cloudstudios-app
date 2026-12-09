@@ -4,7 +4,7 @@
 (() => {
   const C = window.CS; if (!C) return;
   const S = C.S, esc = C.esc;
-  const B = { daten: null, korb: {}, zahlart: 'deckel', notiz: '', meldung: '' };
+  const B = { daten: null, korb: {}, zahlart: 'deckel', notiz: '', meldung: '', blatt: false };
   const eur = (n) => (+n || 0).toFixed(2).replace('.', ',') + ' €';
   const zeit = (iso) => new Intl.DateTimeFormat('de-DE', { timeZone: 'Europe/Berlin', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).format(new Date(iso));
   const rpc = async (name, args) => { const { data, error } = await window.CS_SB.rpc(name, args); if (error) throw error; return data; };
@@ -34,35 +34,82 @@
     return `<button data-ktab="bar" class="karte zeile" style="margin-top:12px;width:100%;text-align:left;padding:10px 14px"><span><b>LiquidClouds Bar</b><br><span class="hinweis">Getränkekarte · gerade geschlossen${d ? ' · Deckel ' + eur(d) : ''}</span></span><span class="hinweis">›</span></button>`;
   }
 
+  // LiquidClouds-Look (schwarz, LC-Logo, Serifen-Überschriften wie auf der Karte)
+  if (!document.getElementById('lc-bar-stil')) {
+    const st = document.createElement('style'); st.id = 'lc-bar-stil';
+    st.textContent = `
+.lc{position:relative;margin:-4px -2px 0;padding:22px 18px 28px;border-radius:26px;background:radial-gradient(120% 60% at 50% 0%,#15102a 0%,#05050a 55%,#000 100%);border:1px solid rgba(140,123,255,.22);box-shadow:0 20px 60px rgba(0,0,0,.6)}
+.lc *{font-family:Inter,system-ui,sans-serif}
+.lc .lc-kopf{text-align:center}
+.lc .lc-logo{width:92px;height:92px;border-radius:50%;display:block;margin:0 auto;box-shadow:0 0 40px rgba(140,123,255,.35)}
+.lc h2{font-family:'Cormorant Garamond',Georgia,serif!important;font-weight:600;font-size:30px;letter-spacing:.01em;margin:10px 0 0;color:#fff}
+.lc .lc-unter{font-size:10.5px;letter-spacing:.38em;color:#9C8FFF;margin-top:4px}
+.lc .lc-status{display:inline-flex;align-items:center;gap:6px;margin-top:12px;padding:6px 12px;border-radius:999px;font-size:11px;letter-spacing:.2em;border:1px solid rgba(255,255,255,.18);color:#bdbdc6}
+.lc .lc-status.auf{border-color:rgba(127,224,174,.6);color:#7FE0AE}
+.lc .lc-kat{font-family:'Cormorant Garamond',Georgia,serif!important;font-weight:600;font-size:23px;color:#fff;margin:26px 0 4px;line-height:1.05}
+.lc .lc-kat small{display:block;font-family:Inter,sans-serif!important;font-size:10px;letter-spacing:.32em;color:#9C8FFF;font-weight:600;margin-bottom:2px}
+.lc .lc-zeile{display:flex;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid rgba(255,255,255,.07)}
+.lc .lc-name{font-size:12px;font-weight:400;letter-spacing:.34em;text-transform:uppercase;color:#f2f2f4}
+.lc .lc-zut{font-size:11.5px;color:#a9a9b3;margin-top:3px;line-height:1.35}
+.lc .lc-preis{font-size:12px;letter-spacing:.18em;color:#f2f2f4;white-space:nowrap}
+.lc .lc-plus{width:34px;min-height:34px;padding:0;border-radius:50%;border:1px solid rgba(140,123,255,.6);background:rgba(140,123,255,.12);color:#fff;font-size:18px;line-height:1;flex:none}
+.lc .lc-plus.voll{background:#8C7BFF;border-color:#8C7BFF;color:#0b0716;font-weight:700}
+.lc .lc-menge{min-width:16px;text-align:center;font-weight:700;color:#C9BEFF}
+.lc .lc-gesperrt{opacity:.45}
+.lc .lc-hinweis{font-size:11px;color:#a9a9b3}
+.lc-korbleiste{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(98px + env(safe-area-inset-bottom));z-index:40;width:min(560px,calc(100vw - 28px));display:flex;align-items:center;gap:12px;padding:10px 10px 10px 16px;border-radius:999px;background:linear-gradient(180deg,#9A8BFF,#6E5BEF);color:#0b0716;box-shadow:0 12px 34px rgba(110,91,239,.45),inset 0 1px 0 rgba(255,255,255,.5);border:0;cursor:pointer;font-weight:700}
+.lc-korbleiste .anz{width:28px;height:28px;border-radius:50%;background:#0b0716;color:#fff;display:flex;align-items:center;justify-content:center;font-size:13px}
+.lc-blatt{position:fixed;inset:0;z-index:65;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center}
+.lc-blatt .innen{width:min(560px,100%);max-height:88vh;overflow:auto;border-radius:26px 26px 0 0;padding:20px 18px calc(24px + env(safe-area-inset-bottom));background:linear-gradient(180deg,#120d24,#050509);border:1px solid rgba(140,123,255,.3);border-bottom:0}
+.lc-blatt button.aktiv{background:linear-gradient(180deg,#9A8BFF,#6E5BEF)!important;color:#0b0716!important;border-color:rgba(255,255,255,.45)!important;box-shadow:0 0 18px rgba(140,123,255,.35)!important}
+.lc-blatt h3{font-family:'Cormorant Garamond',Georgia,serif;font-weight:600;font-size:26px;margin:0;color:#fff}
+@media (min-width:820px){.lc-korbleiste{left:calc(50% + 60px)}}
+`;
+    document.head.appendChild(st);
+    if (!document.querySelector('link[href*="Cormorant"]')) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&display=swap'; document.head.appendChild(l); }
+  }
+
   function kunde() {
-    if (!B.daten) return `<h2 style="font-size:22px">LiquidClouds Bar</h2><div class="karte hinweis" style="margin-top:12px">Die Getränkekarte ist gleich da.</div>`;
+    if (!B.daten) return `<div class="lc"><div class="lc-kopf"><img class="lc-logo" src="bilder/lc-logo.png" alt="LiquidClouds"><h2>LiquidClouds Bar</h2></div><div class="lc-hinweis" style="text-align:center;margin-top:14px">Die Getränkekarte ist gleich da.</div></div>`;
     const ab18 = !!B.daten.ab18, auf = offen();
     const kats = [...new Set(artikel().map((a) => a.kategorie))];
     const zeile = (a) => { const gesperrt = a.alkohol && !ab18, n = B.korb[a.id] || 0;
-      return `<div class="zeile" style="padding:10px 0;border-bottom:1px solid rgba(255,255,255,.06);align-items:center;${gesperrt ? 'opacity:.5' : ''}">
-        <div style="flex:1;min-width:0"><b style="display:block;font-size:14px;letter-spacing:.04em">${esc(a.name)}</b>${a.zutaten ? `<div class="hinweis" style="font-size:12px;line-height:1.3">${esc(a.zutaten)}</div>` : ''}${gesperrt ? '<div class="hinweis" style="font-size:11px;color:#FFB4B6">ab 18 · Ausweis-Check an der Bar</div>' : ''}</div>
-        <span style="font-family:'Space Grotesk';font-weight:700;white-space:nowrap;margin:0 8px">${eur(a.preis)}</span>
-        ${auf && !gesperrt ? `<div class="zeile" style="gap:4px;flex:none">${n ? `<button data-bar-minus="${a.id}" aria-label="Weniger" style="width:36px;min-height:36px;padding:0">−</button><b style="min-width:12px;text-align:center">${n}</b>` : ''}<button data-bar-plus="${a.id}" aria-label="${esc(a.name)} hinzufügen" class="${n ? '' : 'primaer'}" style="width:36px;min-height:36px;padding:0">+</button></div>` : ''}
+      return `<div class="lc-zeile ${gesperrt ? 'lc-gesperrt' : ''}">
+        <div style="flex:1;min-width:0"><div class="lc-name">${esc(a.name)}</div>${a.zutaten ? `<div class="lc-zut">${esc(a.zutaten)}</div>` : ''}${gesperrt ? '<div class="lc-zut" style="color:#FFB4B6">ab 18 · Ausweis-Check an der Bar</div>' : ''}</div>
+        <span class="lc-preis">${eur(a.preis)}</span>
+        ${auf && !gesperrt ? `${n ? `<button class="lc-plus" data-bar-minus="${a.id}" aria-label="Weniger">−</button><span class="lc-menge">${n}</span>` : ''}<button class="lc-plus ${n ? '' : 'voll'}" data-bar-plus="${a.id}" aria-label="${esc(a.name)} hinzufügen">+</button>` : ''}
       </div>`; };
-    const korb = korbListe(), summe = korb.reduce((x, p) => x + p.a.preis * p.n, 0);
-    const meine = (B.daten.bestellungen || []).slice(0, 8), deckel = deckelOffen(), dSumme = deckel.reduce((a, b) => a + +b.summe, 0);
-    return `<div class="zeile" style="align-items:flex-end"><div><div class="mono">IM CLOUDSTUDIOS</div><h2 style="font-size:24px;margin-top:2px">LiquidClouds Bar</h2></div>
-      <span class="mono" style="padding:6px 10px;border-radius:999px;border:1px solid ${auf ? 'rgba(127,224,174,.6);color:#7FE0AE' : 'rgba(255,255,255,.2)'}">${auf ? '● GEÖFFNET' : 'GESCHLOSSEN'}</span></div>
-      ${auf ? '' : '<div class="karte hinweis" style="margin-top:12px">Die Bar ist gerade zu. Sobald sie öffnet, siehst du es auf der Startseite und kannst hier bestellen.</div>'}
-      ${kats.map((k) => `<div class="mono" style="margin-top:18px;color:${/Signature/.test(k) ? '#B9A6FF' : 'var(--leise)'}">${esc(k.toUpperCase())}</div><div class="karte" style="margin-top:6px;padding:2px 14px">${artikel().filter((a) => a.kategorie === k).map(zeile).join('')}</div>`).join('')}
-      ${auf ? `<div class="karte" style="margin-top:16px;border-color:rgba(77,163,255,.4);position:sticky;bottom:96px;background:rgba(10,14,24,.92);backdrop-filter:blur(14px)">
-        <div class="mono">DEINE BESTELLUNG</div>
-        ${korb.length ? korb.map((p) => `<div class="zeile pruef" style="margin-top:4px"><span>${p.n}× ${esc(p.a.name)}</span><span>${eur(p.a.preis * p.n)}</span></div>`).join('') + `
-        <div class="zeile" style="border-top:1px solid var(--rand);margin-top:6px;padding-top:6px"><b>Summe</b><b style="color:var(--gelb)">${eur(summe)}</b></div>
-        <div class="chips" style="margin-top:10px">${[['deckel', 'Auf meinen Deckel'], ['sofort', 'Sofort zahlen (bar/Karte)']].map(([id, l]) => `<button data-bar-zahlart="${id}" class="${B.zahlart === id ? 'aktiv' : ''}">${l}</button>`).join('')}</div>
-        <div class="hinweis" style="margin-top:6px">${B.zahlart === 'deckel' ? 'Kommt auf deinen Zettel. Abrechnung zum Monatsende per Rechnung von LiquidClouds.' : 'Du zahlst direkt an der Bar, wenn wir bringen.'}</div>
-        <input data-bar-notiz value="${esc(B.notiz)}" placeholder="Wunsch, z. B. ohne Eis, Studio 1" style="width:100%;margin-top:8px">
-        <button class="primaer" data-bar-bestellen style="width:100%;margin-top:10px;min-height:50px">Bestellen · ${eur(summe)}</button>` : '<div class="hinweis" style="margin-top:4px">Noch nichts ausgewählt.</div>'}
-        <div id="bar-msg" class="hinweis" aria-live="polite" style="margin-top:6px">${esc(B.meldung)}</div></div>` : ''}
-      <div class="mono" style="margin-top:18px">MEIN DECKEL</div>
-      <div class="karte" style="margin-top:6px"><div class="zeile"><span>Offen (Monatsrechnung LiquidClouds)</span><b style="color:var(--gelb)">${eur(dSumme)}</b></div></div>
-      ${meine.length ? `<div class="mono" style="margin-top:14px">LETZTE BESTELLUNGEN</div><div class="liste" style="margin-top:6px">${meine.map((b) => `<div class="karte zeile" style="padding:10px 12px;align-items:flex-start"><span style="flex:1;min-width:0"><b style="font-size:13px">${esc(posText(b))}</b><br><span class="hinweis">${zeit(b.am)} · ${b.zahlart === 'deckel' ? 'Deckel' : 'sofort'}${b.bezahlt ? ' · bezahlt' : ''}</span></span><span style="text-align:right"><b>${eur(b.summe)}</b><br><span class="hinweis" style="color:${STATUS[b.status][1]}">${STATUS[b.status][0]}</span>${b.status === 'offen' ? `<br><button data-bar-storno="${b.id}" style="min-height:30px;font-size:11px;margin-top:4px;padding:0 8px">Stornieren</button>` : ''}</span></div>`).join('')}</div>` : ''}
-      <div class="hinweis" style="margin-top:12px">Getränke von LiquidClouds UG (haftungsbeschränkt). Alkohol nur ab 18.</div>`;
+    const katTitel = (k) => /^Signature /.test(k) ? `<small>LIQUIDCLOUDS</small>Signature ${esc(k.replace(/^Signature /, ''))}` : esc(k);
+    const korb = korbListe(), anzahl = korb.reduce((x, p) => x + p.n, 0), summe = korb.reduce((x, p) => x + p.a.preis * p.n, 0);
+    const meine = (B.daten.bestellungen || []).slice(0, 8), dSumme = deckelOffen().reduce((a, b) => a + +b.summe, 0);
+    return `<div class="lc">
+      <div class="lc-kopf"><img class="lc-logo" src="bilder/lc-logo.png" alt="LiquidClouds">
+        <h2>LiquidClouds Bar</h2><div class="lc-unter">IM CLOUDSTUDIOS</div>
+        <div class="lc-status ${auf ? 'auf' : ''}">${auf ? '● GEÖFFNET' : 'GERADE GESCHLOSSEN'}</div>
+        ${auf ? '' : '<div class="lc-hinweis" style="margin-top:10px">Sobald die Bar öffnet, siehst du es auf der Startseite und kannst hier bestellen.</div>'}</div>
+      ${kats.map((k) => `<div class="lc-kat">${katTitel(k)}</div>${artikel().filter((a) => a.kategorie === k).map(zeile).join('')}`).join('')}
+      <div class="lc-kat" style="font-size:20px;margin-top:30px">Mein Deckel</div>
+      <div class="lc-zeile"><span style="flex:1" class="lc-zut">Offen · Monatsrechnung von LiquidClouds</span><span class="lc-preis" style="color:#C9BEFF;font-weight:600">${eur(dSumme)}</span></div>
+      ${meine.map((b) => `<div class="lc-zeile" style="align-items:flex-start"><div style="flex:1;min-width:0"><div style="font-size:13px;color:#f2f2f4">${esc(posText(b))}</div><div class="lc-zut">${zeit(b.am)} · ${b.zahlart === 'deckel' ? 'Deckel' : 'sofort'}${b.bezahlt ? ' · bezahlt' : ''}</div></div><div style="text-align:right"><div class="lc-preis">${eur(b.summe)}</div><div class="lc-zut" style="color:${STATUS[b.status][1]}">${STATUS[b.status][0]}</div>${b.status === 'offen' ? `<button data-bar-storno="${b.id}" style="min-height:28px;font-size:11px;margin-top:4px;padding:0 8px">Stornieren</button>` : ''}</div></div>`).join('')}
+      <div class="lc-hinweis" style="margin-top:16px;text-align:center">Getränke von LiquidClouds UG (haftungsbeschränkt) · Alkohol nur ab 18</div>
+    </div>
+    ${auf && anzahl ? `<button class="lc-korbleiste" data-bar-korb><span class="anz">${anzahl}</span><span style="flex:1;text-align:left">Warenkorb ansehen</span><span>${eur(summe)}</span></button><div style="height:70px"></div>` : ''}
+    ${B.blatt && auf ? korbBlatt(korb, summe) : ''}`;
+  }
+
+  function korbBlatt(korb, summe) {
+    return `<div class="lc-blatt" data-bar-blattzu><div class="innen">
+      <div class="zeile" style="align-items:center"><h3>Deine Bestellung</h3><button data-bar-blattzu style="margin-left:auto;width:40px;min-height:40px;padding:0">✕</button></div>
+      <div class="lc" style="margin:12px 0 0;padding:6px 14px;background:transparent;box-shadow:none">
+        ${korb.length ? korb.map((p) => `<div class="lc-zeile"><div style="flex:1;min-width:0"><div class="lc-name">${esc(p.a.name)}</div><div class="lc-zut">${eur(p.a.preis)} je Stück</div></div><button class="lc-plus" data-bar-minus="${p.a.id}" aria-label="Weniger">−</button><span class="lc-menge">${p.n}</span><button class="lc-plus" data-bar-plus="${p.a.id}" aria-label="Mehr">+</button><span class="lc-preis" style="min-width:64px;text-align:right">${eur(p.a.preis * p.n)}</span></div>`).join('') : '<div class="lc-zut" style="padding:12px 0">Noch nichts ausgewählt.</div>'}
+      </div>
+      <div class="zeile" style="margin-top:12px"><b style="font-size:16px">Summe</b><b style="font-size:18px;color:#C9BEFF">${eur(summe)}</b></div>
+      <div class="mono" style="margin-top:14px">WIE MÖCHTEST DU ZAHLEN?</div>
+      <div class="liste" style="margin-top:6px;gap:6px">${[['deckel', 'Auf meinen Deckel', 'Kommt auf deinen Zettel. Abrechnung zum Monatsende per Rechnung von LiquidClouds.'], ['sofort', 'Sofort zahlen', 'Bar oder Karte an der Bar, wenn wir bringen.']].map(([id, l, h]) => `<button data-bar-zahlart="${id}" class="${B.zahlart === id ? 'aktiv' : ''}" style="text-align:left;justify-content:flex-start;padding:10px 14px;min-height:56px;display:block"><b>${l}</b><br><span style="font-size:12px;opacity:.8;font-weight:400">${h}</span></button>`).join('')}</div>
+      <label style="margin-top:12px">Wunsch (optional)<input data-bar-notiz value="${esc(B.notiz)}" placeholder="z. B. ohne Eis, Studio 1"></label>
+      <button class="primaer" data-bar-bestellen ${korb.length ? '' : 'disabled'} style="width:100%;margin-top:14px;min-height:54px;background:linear-gradient(180deg,#9A8BFF,#6E5BEF);color:#0b0716;border-color:rgba(255,255,255,.5)">Jetzt bestellen · ${eur(summe)}</button>
+      <div id="bar-msg" class="hinweis" aria-live="polite" style="margin-top:8px;text-align:center">${esc(B.meldung)}</div>
+    </div></div>`;
   }
 
   // ---------- Team ----------
@@ -105,10 +152,12 @@
   const neu = async () => { await laden(); C.render(); };
   window.addEventListener('input', (e) => { if (e.target.matches('[data-bar-notiz]')) B.notiz = e.target.value; }, true);
   window.addEventListener('click', async (e) => {
-    const t = e.target.closest('[data-bar-tab],[data-bar-plus],[data-bar-minus],[data-bar-zahlart],[data-bar-bestellen],[data-bar-storno],[data-bar-toggle],[data-bar-serviert],[data-bar-servbez],[data-bar-tstorno],[data-bar-bezahlt],[data-bar-abrechnen],[data-bar-ab18]');
+    const t = e.target.closest('[data-bar-korb],[data-bar-blattzu],[data-bar-tab],[data-bar-plus],[data-bar-minus],[data-bar-zahlart],[data-bar-bestellen],[data-bar-storno],[data-bar-toggle],[data-bar-serviert],[data-bar-servbez],[data-bar-tstorno],[data-bar-bezahlt],[data-bar-abrechnen],[data-bar-ab18]');
     if (!t) return;
     e.stopImmediatePropagation(); const d = t.dataset;
     try {
+      if ('barKorb' in d) { B.blatt = true; return C.render(); }
+      if ('barBlattzu' in d) { if (e.target === t || t.tagName === 'BUTTON') { B.blatt = false; C.render(); } return; }
       if ('barTab' in d) { S.iTab = 'mehr'; S.mTab = 'bar'; S.akte = null; C.render(); window.scrollTo(0, 0); return; }
       if (d.barPlus) { B.korb[d.barPlus] = Math.min(20, (B.korb[d.barPlus] || 0) + 1); B.meldung = ''; return C.render(); }
       if (d.barMinus) { B.korb[d.barMinus] = Math.max(0, (B.korb[d.barMinus] || 0) - 1); return C.render(); }
@@ -117,7 +166,7 @@
         const pos = korbListe().map((p) => ({ id: p.a.id, menge: p.n })); if (!pos.length) return;
         t.disabled = true;
         await rpc('bar_bestellen', { p_positionen: pos, p_zahlart: B.zahlart, p_notiz: B.notiz || null });
-        B.korb = {}; B.notiz = ''; B.meldung = 'Bestellung ist raus. Wir bringen sie dir.'; C.toast('Bestellung ist raus.'); return neu();
+        B.korb = {}; B.notiz = ''; B.blatt = false; B.meldung = ''; C.toast('Bestellung ist raus – wir bringen sie dir.'); return neu();
       }
       if (d.barStorno) { if (!confirm('Bestellung stornieren?')) return; await rpc('bar_status_setzen', { p_id: +d.barStorno, p_status: 'storniert' }); C.toast('Storniert.'); return neu(); }
       if ('barToggle' in d) { await rpc('bar_oeffnen', { p_offen: !offen() }); C.toast(offen() ? 'LiquidClouds Bar geschlossen.' : 'LiquidClouds Bar ist geöffnet.'); return neu(); }
