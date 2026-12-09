@@ -686,7 +686,7 @@
         await rpc('mitgliedschaft_anlegen', { p_kunde: id, p_tarif: tid, p_ab: ab, p_vn: String(g('vn') || '').trim() || null });
         if (ab === isoTag(0)) await rpc('mitglieder_monatslauf', {});
         info = `${tid} ab ${deDatum(ab)}`;
-      } else if (a === 'label') { const prod = (g('lrolle') || 'Artist') === 'Producer'; await rpc('mitgliedschaft_anlegen', { p_kunde: id, p_tarif: prod ? 'Label 60' : 'Label 30', p_ab: isoTag(0) }); try { await rpc('mitglieder_monatslauf', {}); } catch (_) {} info = (prod ? 60 : 30) + ' Label-Credits je Monat'; }
+      } else if (a === 'label') { const prod = (g('lrolle') || 'Artist') === 'Producer'; await rpc('mitgliedschaft_anlegen', { p_kunde: id, p_tarif: prod ? 'Label 60' : 'Label 30', p_ab: isoTag(0) }); try { await rpc('mitglieder_monatslauf', {}); } catch (_) {} info = (prod ? 60 : 30) + ' Label-Credits je Monat'; if (prod) { try { await rpc('label_bucher_setzen', { p_kunde: id, p_an: true }); info += ' · darf für Label-Artists buchen'; } catch (_) { info += ' · Recht „für Artists buchen“ noch per SQL setzen'; } } }
       if (kunde && g('s5')) await rpc('freigabe_setzen', { p_kunde: id, p_an: true, p_studio: 's5' });
       if (kunde && g('notiz')) await rpc('kunde_notiz', { p_kunde: id, p_notiz: String(g('notiz')) });
     } catch (err) { info += ' · Achtung: ' + fehlerText(err); }

@@ -14,7 +14,7 @@ def sh(cmd):
 
 def frische_db():
     sh(f'psql -h /tmp -p 5433 -U postgres -q -c "drop database if exists {DB}" -c "create database {DB}"')
-    for f in ("tests/00_supabase_stub.sql", "supabase/01_schema.sql", "supabase/03_app_daten.sql", "supabase/04_push.sql", "supabase/05_label.sql", "supabase/06_anfragen_erinnerung.sql", "supabase/07_label_fuer_artists.sql", "supabase/08_bonus_nur_studio1.sql"):
+    for f in ("tests/00_supabase_stub.sql", "supabase/01_schema.sql", "supabase/03_app_daten.sql", "supabase/04_push.sql", "supabase/05_label.sql", "supabase/06_anfragen_erinnerung.sql", "supabase/07_label_fuer_artists.sql", "supabase/08_bonus_nur_studio1.sql", "supabase/09_label_bucher_setzen.sql"):
         sh(f"psql -h /tmp -p 5433 -U postgres -q -v ON_ERROR_STOP=1 -d {DB} -f {ROOT}/{f}")
 
 frische_db()
@@ -443,6 +443,12 @@ check("Producer kann die Artist-Buchung stornieren", PR.fehler("select storniere
 check("Artist bekommt Credits zurück", float(su("select coalesce(sum(posten_rest(id)),0) from credit_posten where kunde=%s and art='label'", art)[0][0]) == vor_art)
 fremd = AR.q("select credits_buchen('s1', %s, 2)", t(1, 13))[0][0]
 check("Selbst gebuchte Artist-Session kann Producer nicht stornieren", PR.fehler("select stornieren(%s)", fremd) == "KEIN_ZUGRIFF")
+
+# 09 · Producer-Recht per App
+neu_prod = benutzer("Amir", kn="KN - 031")
+check("Nur Admin setzt Producer-Recht", PR.fehler("select label_bucher_setzen(%s, true)", neu_prod) == "KEIN_ZUGRIFF")
+check("Admin setzt Producer-Recht", Als(cem).fehler("select label_bucher_setzen(%s, true)", neu_prod) is None and su("select label_bucher from profiles where id=%s", neu_prod)[0][0])
+check("Admin nimmt Producer-Recht zurück", Als(cem).fehler("select label_bucher_setzen(%s, false)", neu_prod) is None and not su("select label_bucher from profiles where id=%s", neu_prod)[0][0])
 
 print(f"\n{ok} bestanden, {len(fails)} fehlgeschlagen")
 if fails: print("Fehlgeschlagen:", *fails, sep="\n  - "); sys.exit(1)
