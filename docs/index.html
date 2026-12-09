@@ -229,6 +229,7 @@ const SHOP = {
   pakete: [{ id: 'p10', name: '10 Credits', preis: 145, credits: 10, info: '14,50 € pro Credit', motiv: ['s1-05', 'CREDIT-PAKET', 'Dein', 'Einstieg.'] }, { id: 'p20', name: '20 Credits', preis: 280, credits: 20, info: '14,00 € pro Credit', motiv: ['s1-02', 'CREDIT-PAKET', 'Deine nächste', 'EP.'] }, { id: 'p30', name: '30 Credits', preis: 415, credits: 30, info: '13,83 € pro Credit', motiv: ['s5-06', 'CREDIT-PAKET', 'Mehr Sessions,', 'mehr Sound.'] }, { id: 'p40', name: '40 Credits', preis: 540, credits: 40, info: '13,50 € pro Credit', motiv: ['s5-05', 'CREDIT-PAKET', 'Bester Preis', 'pro Stunde.'] }],
   gutscheine: [{ id: 'g4', name: 'Gutschein 4 Std. Studio 1', preis: 60, credits: 4, info: 'zum Verschenken · 3 Monate ab Einlösung', motiv: ['s1-08', 'GUTSCHEIN · STUDIO 1', 'Musik', 'verschenken.'] }, { id: 'g8', name: 'Gutschein 8 Std. Studio 1', preis: 120, credits: 8, info: 'zum Verschenken · 3 Monate ab Einlösung', motiv: ['s1-01', 'GUTSCHEIN · STUDIO 1', 'Ein ganzer', 'Studiotag.'] }],
   weihnachten: [{ id: 'gx6', name: 'Weihnachts-Gutschein 4 + 2 Std. Studio 1', preis: 60, credits: 4, extra: 2, info: '6 Stunden Studio 1 · nur 10,00 € pro Stunde', motiv: ['s1-03', 'WEIHNACHTEN · STUDIO 1', '4 + 2 Stunden', 'geschenkt.'] }],
+  merchSichtbar: false, // Merch erst zeigen, wenn Ware und Fotos da sind
   merch: [{ id: 'm1', name: 'Clouds Records Shirt' }, { id: 'm2', name: 'Clouds Records Hoodie' }, { id: 'm3', name: 'CloudStudios Cap' }]
 };
 // Bonus-Credits im Aktionszeitraum (nur Studio 1 und 3, 3 Monate gültig)
@@ -896,7 +897,7 @@ function kunde() {
     const plus = (a) => aktionBonus(a.id) + (a.extra || 0);
     const knopf = (a) => `${S.korb[a.id] ? `<button data-korbminus="${a.id}" aria-label="Weniger">−</button><b style="min-width:14px;text-align:center">${S.korb[a.id]}</b>` : ''}<button data-korbplus="${a.id}" aria-label="${esc(a.name)} in den Warenkorb" class="${S.korb[a.id] ? '' : 'primaer'}">+</button>`;
     const motivHTML = (m, ohneMarke) => `<div class="sk-motiv" style="background-image:url('bilder/${m[0].includes('/') ? m[0] : m[0] + '.jpg'}')"></div>${ohneMarke ? '' : '<div class="sk-marke">CLOUDSTUDIOS</div>'}<div class="sk-fenster"><small>${esc(m[1])}</small><b>${esc(m[2])}<br><em>${esc(m[3])}</em></b><hr></div>`;
-    const bildbox = (a) => `<div class="sk-bild hoch" role="img" aria-label="${esc(a.name)}">${a.motiv ? motivHTML(a.motiv, aktionBonus(a.id) > 0) : ''}${aktionBonus(a.id) ? `<div class="sk-plus">+${aktionBonus(a.id)} BONUS</div>` : ''}</div>`;
+    const bildbox = (a) => `<div class="sk-bild hoch" role="img" aria-label="${esc(a.name)}">${a.motiv ? motivHTML(a.motiv, aktionBonus(a.id) > 0 || !!a.extra) : ''}${aktionBonus(a.id) ? `<div class="sk-plus">+${aktionBonus(a.id)} BONUS</div>` : a.extra ? `<div class="sk-plus">+${a.extra} STD. GRATIS</div>` : ''}</div>`;
     const karte = (a) => { const b = aktionBonus(a.id); const info = b ? `${fmt(a.credits + b)} Credits · ${(a.preis / (a.credits + b)).toFixed(2).replace('.', ',')} € pro Credit` : a.info;
       return `<div class="karte sk">${bildbox(a)}<div class="sk-text"><b class="n">${esc(a.name)}${b ? ` <span style="color:#FF8A94">+ ${b}</span>` : ''}</b><div class="hinweis">${esc(info)}</div><div class="sk-zeile"><span class="p">${a.preis} €</span>${knopf(a)}</div></div></div>`; };
     const wa = (t) => `https://wa.me/4915750093390?text=${encodeURIComponent(t)}`;
@@ -908,13 +909,12 @@ function kunde() {
       ${infoKarte(['s1-09', '24.12.–02.01. · STUDIO 1', 'Zwischen den', 'Jahren.'], 'Zwischen den Jahren', 'Studio 1 vom 24.12. bis 02.01. für 12,00 € pro Stunde statt 15,00 €.', ['Buchen per WhatsApp', wa('Hallo CloudStudios, ich möchte Studio 1 zwischen den Jahren buchen.')])}
       ${XMAS ? infoKarte(['shop/tlm102.jpg', 'MIC-UPGRADE · DEZEMBER', 'TLM 103', 'gratis.'], 'TLM 103 gratis', 'Im Dezember zu jeder Buchung inklusive. Einfach bei der Buchung dazusagen.') + infoKarte(['s1-06', 'MIC-UPGRADE · DEZEMBER', 'U87 zum', 'halben Preis.'], 'Neumann U87 −50 %', 'Im Dezember zum halben Preis, mit Credits 1 statt 2 Credits.') : ''}
     </div>` : '';
-    inhalt = `<h2 style="font-size:22px">Shop</h2><div class="hinweis">Credits, Gutscheine und bald Merch von Clouds Records</div>
+    inhalt = `<h2 style="font-size:22px">Shop</h2><div class="hinweis">Credits und Gutscheine für deine Sessions</div>
     ${S.kunden[S.kunde]?.label ? `<div class="mono" style="margin-top:14px">CLOUDS RECORDS · LABEL-CREDITS NACHBUCHEN</div><div class="karte" style="margin-top:6px;padding:12px"><div class="hinweis">Gleiche Bedingungen wie Ihre Label-Credits: nur Studio 1, gültig bis Monatsende, verrechnet wird nur, was Sie einlösen. Cem gibt die Anfrage frei.</div><div class="chips" style="margin-top:8px">${[5, 10, 20].map((n) => `<button data-labelnach="${n}">+ ${n} Credits</button>`).join('')}</div></div>` : ''}
     ${xmasHTML}
     <div class="mono" style="margin-top:16px">CREDIT-PAKETE · 3 MONATE GÜLTIG${XMAS ? ' · IM DEZEMBER MIT BONUS' : ''}</div><div class="shopraster">${SHOP.pakete.map(karte).join('')}</div>
-    <div class="mono" style="margin-top:16px">GUTSCHEINE</div><div class="shopraster">${SHOP.gutscheine.map(karte).join('')}</div>
-    <div class="mono" style="margin-top:14px">MERCH · BALD VERFÜGBAR</div>
-    <div class="raster" style="grid-template-columns:repeat(3,minmax(0,1fr));margin-top:6px">${SHOP.merch.map((m) => `<div class="karte" style="padding:10px 8px;text-align:center;display:flex;flex-direction:column;min-width:0"><div style="height:56px;border-radius:10px;background:linear-gradient(135deg,rgba(77,163,255,.18),rgba(255,255,255,.03));display:flex;align-items:center;justify-content:center"><svg width="26" height="26" viewBox="0 0 22 30" aria-hidden="true"><path d="M13 1L2 17h7l-2 12L20 12h-7l3-11z" fill="#F4C430" opacity=".8"/></svg></div><b style="display:block;font-size:clamp(10.5px,3.3vw,12px);margin-top:6px;line-height:1.25;overflow-wrap:break-word">${esc(m.name)}</b><div class="hinweis" style="font-size:11px;margin-bottom:8px">Preis folgt</div><button data-merk="${m.id}" aria-label="${esc(m.name)}: ${S.merkliste[m.id] ? 'gemerkt' : 'benachrichtigen, sobald verfügbar'}" style="width:100%;margin-top:auto;font-size:12px;padding:0 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;align-items:center;justify-content:center;gap:4px" class="${S.merkliste[m.id] ? 'aktiv' : ''}"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>${S.merkliste[m.id] ? 'Gemerkt' : 'Erinnern'}</button></div>`).join('')}</div>
+    <div class="mono" style="margin-top:16px">GUTSCHEINE${XMAS ? ' · IM DEZEMBER MIT 2 STUNDEN GRATIS' : ''}</div><div class="shopraster">${(XMAS ? [...SHOP.weihnachten, ...SHOP.gutscheine.filter((g) => g.id !== 'g4')] : SHOP.gutscheine).map(karte).join('')}</div>
+    ${SHOP.merchSichtbar ? '' : ''}
     <div class="karte" style="margin-top:14px;border-color:rgba(77,163,255,.35)">
       <div class="mono">WARENKORB</div>
       ${posten.length ? posten.map((p) => `<div class="zeile pruef" style="margin-top:4px"><span>${p.n} × ${esc(p.a.name)}${plus(p.a) ? ` <span style="color:#FF8A94">+ ${fmt(plus(p.a) * p.n)} Bonus</span>` : ''}</span><span style="white-space:nowrap">${eur(p.a.preis * p.n)}</span></div>`).join('') + `<div class="zeile" style="border-top:1px solid var(--rand);margin-top:6px;padding-top:6px"><b>Gesamt inkl. MwSt.</b><b style="color:var(--gelb);white-space:nowrap">${eur(summe)}</b></div>
@@ -1490,6 +1490,6 @@ if (window.CS_CONFIG) { window.CS_LIVE = true; } else { seed(); ausHash(); }
 }
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
-<script src="live.js?v=202612091915"></script>
+<script src="live.js?v=202612091919"></script>
 </body>
 </html>
