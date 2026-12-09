@@ -14,7 +14,7 @@ def sh(cmd):
 
 def frische_db():
     sh(f'psql -h /tmp -p 5433 -U postgres -q -c "drop database if exists {DB}" -c "create database {DB}"')
-    for f in ("tests/00_supabase_stub.sql", "supabase/01_schema.sql", "supabase/03_app_daten.sql", "supabase/04_push.sql", "supabase/05_label.sql", "supabase/06_anfragen_erinnerung.sql", "supabase/07_label_fuer_artists.sql", "supabase/08_bonus_nur_studio1.sql", "supabase/09_label_bucher_setzen.sql", "supabase/10_label_ab_1_stunde.sql", "supabase/11_studio_bar.sql", "supabase/12_bar_deckel_freigabe.sql", "supabase/13_walkin_mikros_aktionen.sql", "supabase/14_label_vorteile_studiorechte.sql", "supabase/15_deckel_system.sql", "supabase/16_einladung.sql"):
+    for f in ("tests/00_supabase_stub.sql", "supabase/01_schema.sql", "supabase/03_app_daten.sql", "supabase/04_push.sql", "supabase/05_label.sql", "supabase/06_anfragen_erinnerung.sql", "supabase/07_label_fuer_artists.sql", "supabase/08_bonus_nur_studio1.sql", "supabase/09_label_bucher_setzen.sql", "supabase/10_label_ab_1_stunde.sql", "supabase/11_studio_bar.sql", "supabase/12_bar_deckel_freigabe.sql", "supabase/13_walkin_mikros_aktionen.sql", "supabase/14_label_vorteile_studiorechte.sql", "supabase/15_deckel_system.sql", "supabase/16_einladung.sql", "supabase/17_getraenkeschrank.sql"):
         sh(f"psql -h /tmp -p 5433 -U postgres -q -v ON_ERROR_STOP=1 -d {DB} -f {ROOT}/{f}")
 
 frische_db()
@@ -591,12 +591,24 @@ C.q("select bar_oeffnen(false)")
 
 print("16. Einladung")
 C.q("select bar_oeffnen(true)")
+check("Team kann keine Einladung wählen (nur Cem)", T.fehler("select bar_bestellen(%s::jsonb, 'einladung', 'Gast', 'Küche')", _j.dumps([{"id": "cola", "menge": 1}])) == "KEIN_ZUGRIFF")
 check("Kunde kann keine Einladung wählen", WK.fehler("select bar_bestellen(%s::jsonb, 'einladung', 'Gast', 'Küche')", _j.dumps([{"id": "cola", "menge": 1}])) == "KEIN_ZUGRIFF")
 ei = C.q("select bar_bestellen(%s::jsonb, 'einladung', 'Gespräch mit Künstler', 'Lounge / Chill-Area')", _j.dumps([{"id": "negroni", "menge": 2}]))[0][0]
 r = su("select summe, bezahlt, rabatt, zahlart from bar_bestellungen where id=%s", ei)[0]
 check("Einladung: voller Wert 20 €, gilt als erledigt, kein Rabatt", (float(r[0]), r[1], float(r[2]), r[3]) == (20.0, True, 0.0, "einladung"), r)
 check("Einladung landet nicht auf dem Deckel", not any(b["id"] == ei for b in C.q("select bar_daten()")[0][0]["bestellungen"] if b["zahlart"] == "deckel"))
 C.q("select bar_oeffnen(false)")
+
+print("17. Getränkeschrank")
+C.q("select bar_oeffnen(false)")
+check("Bar zu: normaler Kunde kann nicht bestellen", WK.fehler("select bar_bestellen(%s::jsonb, 'sofort', null, 'Küche')", _j.dumps([{"id": "cola", "menge": 1}])) == "BAR_GESCHLOSSEN")
+s1 = AR.q("select bar_bestellen(%s::jsonb, 'sofort', null, 'Studio 1')", _j.dumps([{"id": "cola", "menge": 2}]))[0][0]
+r = su("select status, schrank, summe from bar_bestellungen where id=%s", s1)[0]
+check("Artist bucht Schrank-Cola nach (direkt genommen, 25 %)", (r[0], r[1], float(r[2])) == ("serviert", True, 3.75), r)
+check("Cocktail nicht aus dem Schrank", AR.fehler("select bar_bestellen(%s::jsonb, 'sofort', null, 'Studio 1')", _j.dumps([{"id": "negroni", "menge": 1}])) == "NICHT_IM_SCHRANK")
+check("Cem schaltet Kunden für den Schrank frei", C.fehler("select bar_schrank_setzen(%s, true)", wk) is None and WK.fehler("select bar_bestellen(%s::jsonb, 'sofort', null, 'Küche')", _j.dumps([{"id": "cola", "menge": 1}])) is None)
+check("Nur Cem schaltet frei", T.fehler("select bar_schrank_setzen(%s, true)", wk) == "KEIN_ZUGRIFF")
+check("Team ist automatisch dabei", T.fehler("select bar_bestellen(%s::jsonb, 'sofort', null, 'Küche')", _j.dumps([{"id": "fanta", "menge": 1}])) is None)
 
 print(f"\n{ok} bestanden, {len(fails)} fehlgeschlagen")
 if fails: print("Fehlgeschlagen:", *fails, sep="\n  - "); sys.exit(1)

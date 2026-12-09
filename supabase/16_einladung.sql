@@ -1,5 +1,5 @@
 -- 16 · Einladungen: Getränke aufs Haus für Gespräche im Studio (Cem, 09.12.2026)
--- Nur Cem und Team können „Einladung“ wählen. Erfasst wird der volle Wert als Bewirtung, berechnet wird nichts.
+-- Nur Cem kann „Einladung“ wählen. Erfasst wird der volle Wert als Bewirtung, berechnet wird nichts.
 
 alter table bar_bestellungen drop constraint if exists bar_bestellungen_zahlart_check;
 alter table bar_bestellungen add constraint bar_bestellungen_zahlart_check check (zahlart in ('deckel','sofort','einladung'));
@@ -13,9 +13,9 @@ begin
   if not (select aktiv from profiles where id = auth.uid()) then raise exception 'KONTO_GESPERRT'; end if;
   if not (select offen from bar_status where id = 1) then raise exception 'BAR_GESCHLOSSEN'; end if;
   if p_zahlart not in ('deckel','sofort','einladung') then raise exception 'UNGUELTIGE_ZAHLART'; end if;
-  -- Einladung (16): nur Cem und Team, Getränke aufs Haus (als Bewirtung erfasst, voller Wert, kein Rabatt)
+  -- Einladung (16): nur Cem, Getränke aufs Haus (als Bewirtung erfasst, voller Wert, kein Rabatt)
   if p_zahlart = 'einladung' then
-    if meine_rolle() not in ('admin','team') then raise exception 'KEIN_ZUGRIFF'; end if;
+    if meine_rolle() is distinct from 'admin' then raise exception 'KEIN_ZUGRIFF'; end if;
     v_rabatt := 0;
   end if;
   if p_zahlart = 'deckel' and not coalesce((select deckel_erlaubt from profiles where id = auth.uid()), false) then raise exception 'DECKEL_NICHT_FREIGEGEBEN'; end if;
