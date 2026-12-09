@@ -619,6 +619,22 @@ function einstellungenHTML() {
 }
 function kontoTyp(v) { return v.label ? 'Clouds Records · ' + v.label : v.mitglied ? (v.mitglied.startsWith('Basement') ? 'Basement-Pauschale' : 'Mitglied ' + v.mitglied) : 'Credit-Paket'; }
 function naechsteKN() { return 'KN - ' + String(Math.max(0, ...Object.values(S.kunden).map((v) => +((String(v.kn).match(/(\d+)/) || [0, 0])[1]))) + 1).padStart(3, '0'); }
+// Aufnahme-Protokoll: Zugriffe beim Anlegen ankreuzen (werden direkt nach dem Anlegen gesetzt)
+function zugriffeProtokoll(a) {
+  const kb = (name, text, an, hinweis) => `<label style="flex-direction:row;align-items:flex-start;gap:10px"><input type="checkbox" name="${name}" ${an ? 'checked' : ''} style="margin-top:3px"><span>${text}${hinweis ? `<br><span class="hinweis">${hinweis}</span>` : ''}</span></label>`;
+  const label = a === 'label', kunde = ['paket', 'mitglied', 'basement', 'label'].includes(a);
+  let st = '';
+  if (kunde) st = `<div class="mono" style="margin-top:4px">STUDIOS SELBST BUCHEN</div>${['s1', 's3', 's4'].map((x) => kb('z_' + x, ST[x].name, a !== 'basement' || x === 's3')).join('')}<div class="hinweis">Studio 5 nur mit Freigabe (Häkchen oben). Kalender sehen alle Kunden komplett, ohne Namen.</div>`;
+  if (a === 'partner') st = `<div class="mono" style="margin-top:4px">PARTNER-RECHTE</div>${kb('p_s3', 'Basement: Studio 3 blockieren', true)}${kb('p_s4', 'BlackClouds: Studio 4 blockieren', true)}${kb('p_s5', 'BlackClouds: Studio 5 blockieren', true, 'Ohne Häkchen: nur per Anfrage an die Kollegen mit Recht')}${kb('p_abr', 'Abrechnung sehen', true)}${kb('p_s5e', 'Studio-5-Anfragen von Kunden entscheiden (BlackClouds)', true)}`;
+  return `<div class="karte" style="padding:12px;background:rgba(255,255,255,.03)"><div class="mono">AUFNAHME-PROTOKOLL · ZUGRIFFE</div>
+    ${st}
+    <div class="mono" style="margin-top:10px">LIQUIDCLOUDS BAR</div>
+    ${kb('b_deckel', 'Auf Zettel (Deckel) bestellen', false, 'Monatsrechnung von LiquidClouds')}
+    <label style="margin-left:28px">Limit für den Zettel (leer = kein Limit)<input name="b_limit" type="number" min="1" step="1" placeholder="z. B. 50" style="min-height:44px"></label>
+    ${kb('b_rabatt', '25 % auf Getränke', label, label ? 'Clouds Records: automatisch' : '')}
+    ${kb('b_schrank', 'Getränkeschrank (selbst nachbuchen, wenn die Bar zu ist)', label || a === 'team', label || a === 'team' ? 'Clouds Records und Team: automatisch' : '')}
+  </div>`;
+}
 function kontenHTML() {
   const a = S.kontoArt, ARTEN = [['paket', 'Credit-Paket'], ['mitglied', 'Mitglied'], ['label', 'Clouds Records'], ['partner', 'Partner-Zugang'], ['team', 'Team']];
   const kunde = ['paket', 'mitglied', 'basement', 'label'].includes(a);
@@ -643,13 +659,18 @@ function kontenHTML() {
       ${kunde ? `<label style="flex-direction:row;align-items:center;gap:10px"><input type="checkbox" name="unterlagen"> Hausordnung und Datenschutz unterschrieben</label>
       <label style="flex-direction:row;align-items:center;gap:10px"><input type="checkbox" name="s5"> Für Studio 5 freigegeben (mit Andrews abgestimmt)</label>
       <label>Notiz (nur intern)<input name="notiz" style="min-height:48px"></label>` : ''}
+      ${zugriffeProtokoll(a)}
       <button class="primaer" type="submit" style="min-height:52px">Konto anlegen und Einladung senden</button>
     </form><div id="f-konto-msg" class="hinweis" style="margin-top:8px" aria-live="polite"></div></div>
   ${ein ? `<div class="karte ok" style="margin-top:10px"><b>Zugangslink für ${esc(ein.name)}</b><div class="hinweis" style="margin-top:4px">Schicken Sie diesen Link per WhatsApp. Über den Link legt ${esc(ein.name)} ein Passwort fest und landet direkt in der ${esc(ein.ansicht)}. Der Link funktioniert genau einmal und ist 24 Stunden gültig. Bitte nicht selbst antippen.</div><div class="chips" style="margin-top:10px"><button class="primaer" data-live-kopieren="${esc(ein.link)}">Link kopieren</button><a class="knopf" style="display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:999px;border:1px solid rgba(255,255,255,.25);color:inherit;text-decoration:none" target="_blank" rel="noopener" href="https://wa.me/${esc(String(ein.tel || '').replace(/[^0-9]/g, '').replace(/^0/, '49'))}?text=${encodeURIComponent('Hallo ' + ein.name + ', hier ist dein Zugang zur CloudStudios-App. Einmal antippen und Passwort festlegen: ' + ein.link)}">Per WhatsApp senden</a></div></div>` : ''}
   <div class="mono" style="margin-top:16px">KUNDENKONTEN (${Object.keys(S.kunden).length})</div>
   <div class="liste" style="margin-top:6px">${Object.entries(S.kunden).map(([k, v]) => `<div class="karte zeile" style="padding:10px 12px;${S.gesperrt.includes(k) ? 'opacity:.55' : ''}"><button data-akte="${k}" style="all:unset;cursor:pointer;flex:1"><b>${esc(v.name)}</b><br><span class="hinweis">${v.kn} · ${esc(kontoTyp(v))}${v.status !== 'Freigegeben' ? ' · Unterlagen offen' : ''}${S.s5frei.includes(k) ? ' · Studio 5' : ''}</span></button><button data-sperren="${k}">${S.gesperrt.includes(k) ? 'Entsperren' : 'Sperren'}</button></div>`).join('')}</div>
   <div class="mono" style="margin-top:16px">PARTNER-ZUGÄNGE</div>
-  <div class="liste" style="margin-top:6px">${S.zugaenge.map((z) => `<div class="karte zeile" style="padding:10px 12px"><span><b>${esc(z.name)}</b><br><span class="hinweis">${esc(PARTNER[z.partner].name)} · ${esc(z.mail)}</span></span></div>`).join('')}</div>
+  <div class="liste" style="margin-top:6px">${S.zugaenge.map((z) => { const R = { studios: null, abrechnung: true, s5: true, ...((S.pRechteAlle || {})[z.id] || {}) }, darf = (st) => !R.studios || R.studios.includes(st);
+    return `<div class="karte" style="padding:10px 12px"><b>${esc(z.name)}</b><br><span class="hinweis">${esc(PARTNER[z.partner].name)} · ${esc(z.mail)}</span>
+    ${S.pRechteAlle ? `<div class="chips" style="margin-top:8px">${PARTNER[z.partner].studios.map((st) => `<button data-prechte="${z.id}|studio|${darf(st) ? '0' : '1'}" data-st="${st}" style="min-height:36px;font-size:12px;${darf(st) ? 'border-color:rgba(127,224,174,.6);background:rgba(52,199,123,.12)' : 'opacity:.6'}">${darf(st) ? '✓' : '✕'} ${ST[st].name.split(' · ')[0]} blockieren${darf(st) ? '' : ' (nur Anfrage)'}</button>`).join('')}
+      <button data-prechte="${z.id}|abrechnung|${R.abrechnung ? '0' : '1'}" style="min-height:36px;font-size:12px;${R.abrechnung ? 'border-color:rgba(127,224,174,.6);background:rgba(52,199,123,.12)' : 'opacity:.6'}">${R.abrechnung ? '✓' : '✕'} Abrechnung</button>
+      ${z.partner === 'blackclouds' ? `<button data-prechte="${z.id}|s5|${R.s5 ? '0' : '1'}" style="min-height:36px;font-size:12px;${R.s5 ? 'border-color:rgba(127,224,174,.6);background:rgba(52,199,123,.12)' : 'opacity:.6'}">${R.s5 ? '✓' : '✕'} Studio-5-Freigaben</button>` : ''}</div>` : ''}</div>`; }).join('')}</div>
   <div class="mono" style="margin-top:16px">TEAM</div>
   <div class="liste" style="margin-top:6px">${S.team.map((m) => `<div class="karte zeile" style="padding:10px 12px"><span><b>${esc(m.name)}</b><br><span class="hinweis">${esc(ROLLEN[m.rolle].name)} · ${esc(rechteText(m.rolle))}</span></span></div>`).join('')}</div>
   <div class="hinweis" style="margin-top:8px">Konten anlegen und sperren darf nur die Rolle Admin. Jede Änderung steht im Protokoll.</div>`;
@@ -1046,7 +1067,9 @@ function auslastungWoche(sid, partnerId) {
 }
 function partner() {
   const P = PARTNER[S.partner], z = abrechnung(S.partner), summe = z.reduce((a, x) => a + x.b, 0);
-  const tab = (S.partner !== 'blackclouds' && S.pTab === 'studio5') ? 'uebersicht' : (S.pTab || 'uebersicht');
+  let tab = (S.partner !== 'blackclouds' && S.pTab === 'studio5') ? 'uebersicht' : (S.pTab || 'uebersicht');
+  if (S.pRechte && ((tab === 'abrechnung' && S.pRechte.abrechnung === false) || (tab === 'studio5' && S.pRechte.s5 === false))) tab = 'uebersicht';
+  const pDarf = (st) => !S.pRechte || !S.pRechte.studios || S.pRechte.studios.includes(st);
   const s5offen = S.anfragen.filter((a2) => a2.art === 's5' && a2.status === 'offen' && !a2.partnerEntscheid);
   const kopf = (titel, unter) => `<div style="padding-right:56px"><div class="logo" style="font-size:15px;margin-bottom:6px">CLOUD<svg width="13" height="18" viewBox="0 0 22 30" aria-hidden="true"><path d="M13 1L2 17h7l-2 12L20 12h-7l3-11z" fill="#F4C430"/></svg><span style="color:#9CCBFF">STUDIOS</span></div><div class="mono">${unter}</div><h2 style="font-size:26px;margin-top:4px">${titel}</h2><div class="hinweis" style="margin-top:2px">Angemeldet als ${esc(P.person)} · ${esc(P.name)}</div></div>`;
   const anon = (b) => b.partner === S.partner ? (b.grund || 'Eigennutzung') : (S.partner === 'basement' && b.kunde && S.pauschalen.some((p) => p.kunde === b.kunde)) ? S.kunden[b.kunde].name + ' · Ihre Pauschale' : b.status === 'blockiert' ? 'Blockiert (CloudStudios)' : b.status === 'geschlossen' ? 'Veranstaltung · Gemeinschaftsflächen gesperrt' : b.status === 'angefragt' ? 'Angefragt' : 'CloudStudios-Buchung';
@@ -1087,10 +1110,10 @@ function partner() {
         <div class="zahl" style="font-size:22px;margin-top:8px;color:${ev ? 'var(--rot)' : 'var(--gruen)'}">${ev ? 'gesperrt' : 'nutzbar'}</div>
         <div class="hinweis" style="margin-top:4px">${ev ? 'Veranstaltung bis ' + HM(ev.bis) : naechstesEv ? 'Nächste Veranstaltung ' + TAGE[naechstesEv.tag] + ', ab ' + H(naechstesEv.von) + ' Uhr' : 'Keine Veranstaltung geplant'}</div>
         <div class="hinweis">Studio 1 ${s1 ? 'belegt bis ' + HM(s1.bis) : 'jetzt frei'}</div></button>
-      <button data-ptab="abrechnung" class="karte" style="text-align:left;padding:16px;border-radius:24px;min-height:150px;background:linear-gradient(160deg,rgba(77,163,255,.2),rgba(255,255,255,.03));border-color:rgba(77,163,255,.45)">
+      ${S.pRechte && S.pRechte.abrechnung === false ? '' : `      <button data-ptab="abrechnung" class="karte" style="text-align:left;padding:16px;border-radius:24px;min-height:150px;background:linear-gradient(160deg,rgba(77,163,255,.2),rgba(255,255,255,.03));border-color:rgba(77,163,255,.45)">
         <div class="mono">GUTSCHRIFT ${MONATE[datum(0).getUTCMonth()].toUpperCase()}</div>
         <div class="zahl" style="font-size:24px;margin-top:8px;color:var(--gelb)">${eur(summe)}</div>
-        <div class="hinweis" style="margin-top:4px">${S.geprueft[S.partner] ? '✓ von Ihnen geprüft' : 'Live-Stand · antippen für Details'}</div></button>
+        <div class="hinweis" style="margin-top:4px">${S.geprueft[S.partner] ? '✓ von Ihnen geprüft' : 'Live-Stand · antippen für Details'}</div></button>`}
     </div>
     <div class="mono" style="margin-top:20px">AUSLASTUNG DIESE WOCHE</div>
     <div class="karte liste" style="margin-top:8px;gap:12px;padding:16px">${P.studios.map((sid) => { const a = auslastungWoche(sid, S.partner), w = (x) => (x / a.ges * 100).toFixed(1) + '%'; return `<div><div class="zeile"><span>${esc(ST[sid].name)}</span><b class="zahl" style="font-size:18px">${Math.round((a.cs + a.eigen) / a.ges * 100)} %</b></div>
@@ -1115,13 +1138,14 @@ function partner() {
     inhalt = kopf('Eigennutzung', 'STUDIO FÜR SICH BLOCKIEREN') + `
     <div class="hinweis" style="margin-top:8px">Blockierte Zeiten sehen CloudStudios-Kunden als „Belegt“. Es entstehen keine Kosten.</div>
     <form id="f-partner" class="raster" style="grid-template-columns:repeat(2,minmax(0,1fr));margin-top:12px;align-items:end">
-      <label style="grid-column:1/-1">Studio<select name="studio">${P.studios.map((x) => `<option value="${x}">${ST[x].name}</option>`).join('')}</select></label>
+      <label style="grid-column:1/-1">Studio<select name="studio">${P.studios.map((x) => `<option value="${x}">${ST[x].name}${pDarf(x) ? '' : ' · nur per Anfrage'}</option>`).join('')}</select></label>
       <label style="grid-column:1/-1">Tag<select name="tag">${TAGE.map((t, i) => `<option value="${i}" ${i === S.pTag ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
       <label>Von<select name="von">${Array.from({ length: TB - TV }, (_, i) => i + TV).map((h) => `<option value="${h}">${H(h)}</option>`).join('')}</select></label>
       <label>Bis<select name="bis">${Array.from({ length: TB - TV }, (_, i) => i + TV + 1).map((h) => `<option value="${h}" ${h === 12 ? 'selected' : ''}>${H(h)}</option>`).join('')}</select></label>
       <button class="primaer" type="submit" style="grid-column:1/-1;min-height:52px">Blockieren</button>
     </form>
     <div id="f-partner-msg" class="hinweis" style="margin-top:8px" aria-live="polite"></div>
+    ${(S.pAnfragen || []).length ? `<div class="mono" style="margin-top:16px">ANFRAGEN IM TEAM</div><div class="liste" style="margin-top:6px">${S.pAnfragen.slice(0, 12).map((a2) => `<div class="karte" style="padding:10px 12px"><div class="zeile"><b>${esc(a2.name)} · ${ST[a2.studio].name.split(' · ')[0]}</b><span class="hinweis">${{ offen: 'offen', zugesagt: 'zugesagt', abgelehnt: 'abgesagt', zurueckgezogen: 'zurückgezogen' }[a2.status]}</span></div><div class="hinweis">${TAGE[a2.tag] || ''} ${H(a2.von_h)}–${H(a2.bis_h)} Uhr${a2.notiz ? ' · ' + esc(a2.notiz) : ''}</div>${a2.status === 'offen' && !a2.eigen && pDarf(a2.studio) ? `<div class="chips" style="margin-top:8px"><button class="primaer" data-pazusage="${a2.id}|1">Zusagen</button><button data-pazusage="${a2.id}|0">Absagen</button></div>` : ''}</div>`).join('')}</div>` : ''}
     <div class="mono" style="margin-top:16px">IHRE EIGENNUTZUNG</div>
     <div class="liste" style="margin-top:6px">${S.buchungen.filter((b) => aktiv(b) && b.partner === S.partner && abs(b.tag, b.bis) > JETZT).sort((x, y) => abs(x.tag, x.von) - abs(y.tag, y.von)).map((b) => `<div class="karte zeile" style="padding:10px 12px"><div><b>${ST[b.studio].name} · ${TAGE[b.tag]} ${H(b.von)}–${H(b.bis)}</b><div class="hinweis">${esc(b.grund)}</div></div><button data-pfrei="${b.id}">Freigeben</button></div>`).join('') || '<span class="hinweis">Keine Blockierungen.</span>'}</div>`;
   } else if (tab === 'abrechnung') {
@@ -1173,9 +1197,9 @@ function partner() {
     ['uebersicht', 'Übersicht', '<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>'],
     ['kalender', 'Kalender', '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>'],
     ['blockieren', 'Blockieren', '<circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/>'],
-    ['abrechnung', 'Abrechnung', '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>'],
+    ...(S.pRechte && S.pRechte.abrechnung === false ? [] : [['abrechnung', 'Abrechnung', '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>']]),
     ['kontakt', 'Kontakt', '<path d="M4 4h16v12H8l-4 4z"/><path d="M8 9h8M8 12h5"/>'],
-    ...(S.partner === 'blackclouds' ? [['studio5', 'Studio 5', '<path d="M12 3l2.6 5.4 5.9.9-4.3 4.1 1 5.8L12 16.5 6.8 19.2l1-5.8L3.5 9.3l5.9-.9z"/>']] : [])
+    ...(S.partner === 'blackclouds' && !(S.pRechte && S.pRechte.s5 === false) ? [['studio5', 'Studio 5', '<path d="M12 3l2.6 5.4 5.9.9-4.3 4.1 1 5.8L12 16.5 6.8 19.2l1-5.8L3.5 9.3l5.9-.9z"/>']] : [])
   ];
   return `<div class="handy"><div style="flex:1">${inhalt}</div>
   <nav class="handynav">${NAV.map(([id, l, ikon]) => `<button class="${tab === id ? 'aktiv' : ''}" data-ptab="${id}" aria-current="${tab === id ? 'page' : 'false'}" style="position:relative;min-width:0;font-size:10.5px"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ikon}</svg>${l}${id === 'kontakt' && S.brett.some((m) => m.partner === S.partner && m.neu && m.von === 'CloudStudios') ? '<span style="position:absolute;top:4px;right:14px;width:9px;height:9px;border-radius:50%;background:var(--gelb)"></span>' : ''}${id === 'studio5' && s5offen.length ? `<span style="position:absolute;top:2px;right:10px;min-width:18px;height:18px;border-radius:9px;background:var(--rot);color:#fff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center">${s5offen.length}</span>` : ''}</button>`).join('')}</nav></div>`;
@@ -1538,7 +1562,7 @@ if (window.CS_CONFIG) { window.CS_LIVE = true; } else { seed(); ausHash(); }
 }
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
-<script src="live.js?v=202612092339"></script>
-<script src="bar.js?v=202612092339"></script>
+<script src="live.js?v=202612092346"></script>
+<script src="bar.js?v=202612092346"></script>
 </body>
 </html>

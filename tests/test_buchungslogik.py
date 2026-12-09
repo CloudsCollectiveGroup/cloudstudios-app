@@ -14,7 +14,7 @@ def sh(cmd):
 
 def frische_db():
     sh(f'psql -h /tmp -p 5433 -U postgres -q -c "drop database if exists {DB}" -c "create database {DB}"')
-    for f in ("tests/00_supabase_stub.sql", "supabase/01_schema.sql", "supabase/03_app_daten.sql", "supabase/04_push.sql", "supabase/05_label.sql", "supabase/06_anfragen_erinnerung.sql", "supabase/07_label_fuer_artists.sql", "supabase/08_bonus_nur_studio1.sql", "supabase/09_label_bucher_setzen.sql", "supabase/10_label_ab_1_stunde.sql", "supabase/11_studio_bar.sql", "supabase/12_bar_deckel_freigabe.sql", "supabase/13_walkin_mikros_aktionen.sql", "supabase/14_label_vorteile_studiorechte.sql", "supabase/15_deckel_system.sql", "supabase/16_einladung.sql", "supabase/17_getraenkeschrank.sql"):
+    for f in ("tests/00_supabase_stub.sql", "supabase/01_schema.sql", "supabase/03_app_daten.sql", "supabase/04_push.sql", "supabase/05_label.sql", "supabase/06_anfragen_erinnerung.sql", "supabase/07_label_fuer_artists.sql", "supabase/08_bonus_nur_studio1.sql", "supabase/09_label_bucher_setzen.sql", "supabase/10_label_ab_1_stunde.sql", "supabase/11_studio_bar.sql", "supabase/12_bar_deckel_freigabe.sql", "supabase/13_walkin_mikros_aktionen.sql", "supabase/14_label_vorteile_studiorechte.sql", "supabase/15_deckel_system.sql", "supabase/16_einladung.sql", "supabase/17_getraenkeschrank.sql", "supabase/18_partner_rechte.sql"):
         sh(f"psql -h /tmp -p 5433 -U postgres -q -v ON_ERROR_STOP=1 -d {DB} -f {ROOT}/{f}")
 
 frische_db()
@@ -609,6 +609,21 @@ check("Cocktail nicht aus dem Schrank", AR.fehler("select bar_bestellen(%s::json
 check("Cem schaltet Kunden für den Schrank frei", C.fehler("select bar_schrank_setzen(%s, true)", wk) is None and WK.fehler("select bar_bestellen(%s::jsonb, 'sofort', null, 'Küche')", _j.dumps([{"id": "cola", "menge": 1}])) is None)
 check("Nur Cem schaltet frei", T.fehler("select bar_schrank_setzen(%s, true)", wk) == "KEIN_ZUGRIFF")
 check("Team ist automatisch dabei", T.fehler("select bar_bestellen(%s::jsonb, 'sofort', null, 'Küche')", _j.dumps([{"id": "fanta", "menge": 1}])) is None)
+
+print("18. Partner-Rechte pro Person")
+qu = benutzer("Qualm2", "partner", "blackclouds"); QU = Als(qu)
+check("Nur Cem setzt Partner-Rechte", PK.fehler("select partner_rechte_setzen(%s, array['s4'], false, false)", qu) == "KEIN_ZUGRIFF")
+check("Cem: nur Studio 4, keine Abrechnung, kein S5-Entscheid", C.fehler("select partner_rechte_setzen(%s, array['s4'], false, false)", qu) is None)
+b4 = QU.q("select blockieren('s4', %s, %s, 'Eigennutzung')", t(50, 10), t(50, 12))[0][0]
+check("Studio 4 blockieren geht, Name steht dabei", su("select grund from buchungen where id=%s", b4)[0][0] == "Eigennutzung · Qualm2")
+check("Studio 5 direkt nicht", QU.fehler("select blockieren('s5', %s, %s, 'Eigennutzung')", t(50, 10), t(50, 12)) == "NUR_PER_ANFRAGE")
+check("Abrechnung gesperrt", QU.fehler("select * from partner_abrechnung(%s)", t(0).date()) == "KEIN_ZUGRIFF")
+check("Andrews sieht Abrechnung weiter", PK.fehler("select * from partner_abrechnung(%s)", t(0).date()) is None)
+pa1 = QU.q("select partner_anfrage_senden('s5', %s, %s, 'Session')", t(51, 10), t(51, 14))[0][0]
+check("Anfrage selbst entscheiden geht nicht", QU.fehler("select partner_anfrage_entscheiden(%s, true)", pa1) == "KEIN_ZUGRIFF")
+check("Andrews sagt zu: Studio 5 blockiert mit Namen", PK.fehler("select partner_anfrage_entscheiden(%s, true)", pa1) is None and su("select b.grund, b.studio from buchungen b join partner_anfragen a on a.buchung=b.id where a.id=%s", pa1)[0] == ("Eigennutzung · Qualm2", "s5"))
+check("Andrews sieht Anfragen im Team", any(x["id"] == pa1 for x in PK.q("select partner_daten()")[0][0]["anfragen"]))
+check("Kein S5-Entscheid für Bewerbungen", QU.fehler("select bewerbung_entscheiden(999999, true)") == "KEIN_ZUGRIFF")
 
 print(f"\n{ok} bestanden, {len(fails)} fehlgeschlagen")
 if fails: print("Fehlgeschlagen:", *fails, sep="\n  - "); sys.exit(1)

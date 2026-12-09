@@ -43,7 +43,7 @@
     KONTO_GESPERRT: 'Dieses Konto ist gesperrt.', KUNDE_FEHLT: 'Bitte Kunde wählen.', BEREITS_BEGONNEN: 'Die Session hat schon begonnen.', NICHT_STORNIERBAR: 'Nicht mehr stornierbar.',
     RECHNUNG_FEHLT: 'Bitte Rechnungsnummer angeben.', NICHT_ANGEFRAGT: 'Diese Anfrage ist nicht mehr offen.', REGELN_NICHT_AKZEPTIERT: 'Bitte die Regeln bestätigen.',
     TEXT_FEHLT: 'Bitte kurz beschreiben.', BEGRUENDUNG_FEHLT: 'Bitte Begründung angeben.', TARIF_UNBEKANNT: 'Tarif unbekannt.', SCHON_ENTSCHIEDEN: 'Schon entschieden.',
-    MIKRO_VERGEBEN: 'Das Mikrofon ist zu dieser Zeit schon vergeben.', MIKRO_UNBEKANNT: 'Mikrofon unbekannt.', NUR_4_ODER_8_STUNDEN: 'Walk-In gibt es für 4 oder 8 Stunden.',
+    MIKRO_VERGEBEN: 'Das Mikrofon ist zu dieser Zeit schon vergeben.', MIKRO_UNBEKANNT: 'Mikrofon unbekannt.', NUR_4_ODER_8_STUNDEN: 'Walk-In gibt es für 4 oder 8 Stunden.', NUR_PER_ANFRAGE: 'Dieses Studio ist für Sie nur per Anfrage buchbar.',
     ZU_VIELE_ANFRAGEN: 'Sie haben schon zwei offene Walk-In-Anfragen.', NICHT_FREIGEGEBEN: 'Diese Walk-In-Anfrage ist noch nicht freigegeben (erst Angebot schicken).',
     ANGEBOT_FEHLT: 'Bitte Angebotsnummer angeben.', STUDIO_GESPERRT: 'Dieses Studio ist für Ihr Konto nicht freigeschaltet.', PREIS_FEHLT: 'Bitte Preis angeben.', AKTION_BEENDET: 'Die Aktion ist vorbei. Bitte die App neu laden.'
   };
@@ -196,6 +196,7 @@
   async function zusatzLaden() {
     let z; try { z = await rpc('app_zusatz', { p_von: new Date(Date.now() - 63 * 864e5).toISOString() }); } catch (_) { return; }
     if (C.aktionenSetzen) C.aktionenSetzen((z.aktionen || []).map((a) => a.id));
+    try { const pd = await rpc('partner_daten'); S.pRechte = pd.ich || null; S.pRechteAlle = pd.rechte || {}; S.pAnfragen = (pd.anfragen || []).map((a) => ({ ...a, tag: tagVon(new Date(a.beginn)), von_h: stdVon(new Date(a.beginn)), bis_h: stdVon(new Date(a.ende)) })); } catch (_) { S.pRechte = null; S.pAnfragen = []; }
     S.studiosGesperrt = z.studios_gesperrt || {}; S.liveAdmin = ICH?.rolle === 'admin';
     S.mikroPreise = { ich: z.mikro_preise || {}, normal: z.mikro_preise_normal || {} };
     S.mikrosBelegt = (z.mikros_belegt || []).map((m) => ({ mikro: m.mikro, von: absVon(m.beginn), bis: absVon(m.ende) }));
@@ -539,6 +540,12 @@
         const pr = frage('Preis brutto in €:'); if (!pr) return;
         await nach(() => rpc('walkin_freigeben', { p_buchung: +d.wfrei, p_angebot: an.trim(), p_preis_brutto: +String(pr).replace(',', '.') }), 'Freigegeben. Der Kunde sieht jetzt das Angebot.'); return;
       }
+      if (d.pazusage) { const [id, ja] = d.pazusage.split('|'); await nach(() => rpc('partner_anfrage_entscheiden', { p_id: +id, p_zusage: ja === '1' }), ja === '1' ? 'Zugesagt und blockiert.' : 'Abgesagt.'); return; }
+      if (d.prechte) { const [id, feld, wert] = d.prechte.split('|'); const R = { studios: null, abrechnung: true, s5: true, ...(S.pRechteAlle[id] || {}) };
+        const z = S.zugaenge.find((x) => x.id === id), alle = C.PARTNER[z.partner].studios;
+        if (feld === 'studio') { let st = R.studios ? [...R.studios] : [...alle]; st = wert === '1' ? [...new Set([...st, ...[d.st]])] : st.filter((x) => x !== d.st); R.studios = st.length === alle.length && alle.every((x) => st.includes(x)) ? null : st; }
+        if (feld === 'abrechnung') R.abrechnung = wert === '1'; if (feld === 's5') R.s5 = wert === '1';
+        await nach(() => rpc('partner_rechte_setzen', { p_nutzer: id, p_studios: R.studios, p_abrechnung: R.abrechnung, p_s5_entscheiden: R.s5 }), 'Rechte gespeichert.'); return; }
       if (d.srecht) { const [k, st, an] = d.srecht.split('|'); await nach(() => rpc('studio_recht_setzen', { p_kunde: k, p_studio: st, p_an: an === '1' }), an === '1' ? 'Freigeschaltet.' : 'Gesperrt.'); return; }
       if (d.wab) { if (!confirm('Walk-In-Anfrage ablehnen?')) return; await nach(() => rpc('stornieren', { p_buchung: +d.wab }), 'Abgelehnt. Der Slot ist wieder frei.'); return; }
       if ('kbuchen' in d) {
@@ -712,6 +719,11 @@
       if (f.id === 'f-partner') {
         const studio = g('studio'), tag = +g('tag'), von = +g('von'), bis = +g('bis');
         if (bis <= von) return C.meldung('f-partner-msg', 'Ende muss nach Beginn liegen.', false);
+        if (S.pRechte && S.pRechte.studios && !S.pRechte.studios.includes(studio)) {
+          try { await rpc('partner_anfrage_senden', { p_studio: studio, p_start: zeitpunkt(tag, von), p_ende: zeitpunkt(tag, bis) }); await laden(); C.meldung('f-partner-msg', 'Anfrage gesendet. Sobald sie zugesagt wird, ist der Slot für Sie blockiert.', true); }
+          catch (err) { C.meldung('f-partner-msg', fehlerText(err), false); }
+          return;
+        }
         try { await rpc('blockieren', { p_studio: studio, p_start: zeitpunkt(tag, von), p_ende: zeitpunkt(tag, bis), p_grund: 'Eigennutzung' }); S.pTag = tag; await laden(); C.meldung('f-partner-msg', 'Blockiert. Kunden sehen den Slot als belegt.', true); }
         catch (err) { C.meldung('f-partner-msg', fehlerText(err), false); }
         return;
@@ -747,6 +759,13 @@
       } else if (a === 'label') { const prod = (g('lrolle') || 'Artist') === 'Producer'; await rpc('mitgliedschaft_anlegen', { p_kunde: id, p_tarif: prod ? 'Label 60' : 'Label 30', p_ab: isoTag(0) }); try { await rpc('mitglieder_monatslauf', {}); } catch (_) {} info = (prod ? 60 : 30) + ' Label-Credits je Monat'; if (prod) { try { await rpc('label_bucher_setzen', { p_kunde: id, p_an: true }); info += ' · darf für Label-Artists buchen'; } catch (_) { info += ' · Recht „für Artists buchen“ noch per SQL setzen'; } } }
       if (kunde && g('s5')) await rpc('freigabe_setzen', { p_kunde: id, p_an: true, p_studio: 's5' });
       if (kunde && g('notiz')) await rpc('kunde_notiz', { p_kunde: id, p_notiz: String(g('notiz')) });
+      // Aufnahme-Protokoll: Zugriffe setzen
+      if (kunde) for (const x of ['s1', 's3', 's4']) if (!g('z_' + x)) await rpc('studio_recht_setzen', { p_kunde: id, p_studio: x, p_an: false });
+      if (a === 'partner') { const pid = g('partner'), alle = C.PARTNER[pid].studios, st = alle.filter((x) => g('p_' + x));
+        await rpc('partner_rechte_setzen', { p_nutzer: id, p_studios: st.length === alle.length ? null : st, p_abrechnung: !!g('p_abr'), p_s5_entscheiden: pid === 'blackclouds' && !!g('p_s5e') }); }
+      if (g('b_deckel')) { await rpc('bar_deckel_setzen', { p_kunde: id, p_an: true }); const lim = +g('b_limit'); if (lim > 0) await rpc('bar_deckel_limit_setzen', { p_kunde: id, p_limit: lim }); }
+      if (g('b_rabatt') && a !== 'label') await rpc('bar_rabatt_setzen', { p_nutzer: id, p_prozent: 25 });
+      if (g('b_schrank') && a !== 'label' && a !== 'team') await rpc('bar_schrank_setzen', { p_nutzer: id, p_an: true });
     } catch (err) { info += ' · Achtung: ' + fehlerText(err); }
     S.einladung = { name, mail, tel, link: data.link, ansicht: kunde ? 'Kunden-App' : a === 'partner' ? 'Partner-Ansicht' : 'Team-Ansicht' };
     await laden();
