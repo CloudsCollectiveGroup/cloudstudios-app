@@ -304,7 +304,7 @@
     const k = S.kunden[VS.aktiv.konto];
     const pz = VS.aktiv.art.startsWith('p:') ? (S.zugaenge || []).find((z) => z.id === VS.aktiv.konto) : null;
     const wer = VS.aktiv.art.startsWith('p:') ? (pz ? ' · ' + pz.name : '') : ' · ' + (k ? `${k.name}${k.kn && k.kn !== '—' ? ' (' + k.kn + ')' : ''}` : '');
-    el.innerHTML = `<div style="position:fixed;left:50%;top:calc(8px + env(safe-area-inset-top));transform:translateX(-50%);z-index:55;display:flex;align-items:center;gap:6px;width:max-content;padding:6px 6px 6px 14px;border-radius:999px;background:rgba(12,16,28,.92);border:1px solid rgba(123,189,255,.6);box-shadow:0 8px 30px rgba(0,0,0,.5);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);font-size:12px;max-width:calc(100vw - 20px)">
+    el.innerHTML = `<div class="vs-band" style="position:fixed;left:50%;top:calc(8px + env(safe-area-inset-top));transform:translateX(-50%);z-index:55;display:flex;align-items:center;gap:6px;width:max-content;padding:6px 6px 6px 14px;border-radius:999px;background:rgba(12,16,28,.92);border:1px solid rgba(123,189,255,.6);box-shadow:0 8px 30px rgba(0,0,0,.5);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);font-size:12px;max-width:calc(100vw - 20px)">
       <span style="flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"><b style="color:#7BBDFF">Vorschau</b> · ${C.esc(VARTEN.find((x) => x[0] === VS.aktiv.art)[1])}${C.esc(wer)} · nur ansehen</span>
       <button data-live-vorschau style="flex:none;min-height:32px;padding:0 10px;border-radius:999px;font-size:12px">Wechseln</button>
       <button data-vs-ende style="flex:none;min-height:32px;padding:0 10px;border-radius:999px;font-size:12px;font-weight:700">Beenden</button></div>`;
