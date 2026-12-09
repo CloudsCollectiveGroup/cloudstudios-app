@@ -28,14 +28,14 @@
   function startKarte() {
     if (!B.daten || B.daten.team) return '';
     if (offen()) return `<button data-ktab="bar" class="karte" style="margin-top:12px;display:block;width:100%;text-align:left;border-color:rgba(127,224,174,.55);background:linear-gradient(135deg,rgba(52,199,123,.18),rgba(167,123,255,.12))">
-      <div class="mono" style="color:#7FE0AE">● BAR GEÖFFNET</div><b style="font-size:17px;display:block;margin-top:2px">In der Küche ist Betrieb.</b>
+      <div class="mono" style="color:#7FE0AE">● LIQUIDCLOUDS BAR GEÖFFNET</div><b style="font-size:17px;display:block;margin-top:2px">In der Küche ist Betrieb.</b>
       <span class="hinweis">Kaffee, Mocktails, Cocktails von LiquidClouds – jetzt bestellen ›</span></button>`;
     const d = deckelOffen().reduce((a, b) => a + +b.summe, 0);
-    return `<button data-ktab="bar" class="karte zeile" style="margin-top:12px;width:100%;text-align:left;padding:10px 14px"><span><b>Getränkekarte</b><br><span class="hinweis">Bar gerade geschlossen${d ? ' · Deckel ' + eur(d) : ''}</span></span><span class="hinweis">›</span></button>`;
+    return `<button data-ktab="bar" class="karte zeile" style="margin-top:12px;width:100%;text-align:left;padding:10px 14px"><span><b>LiquidClouds Bar</b><br><span class="hinweis">Getränkekarte · gerade geschlossen${d ? ' · Deckel ' + eur(d) : ''}</span></span><span class="hinweis">›</span></button>`;
   }
 
   function kunde() {
-    if (!B.daten) return `<h2 style="font-size:22px">Studio-Bar</h2><div class="karte hinweis" style="margin-top:12px">Die Getränkekarte ist gleich da.</div>`;
+    if (!B.daten) return `<h2 style="font-size:22px">LiquidClouds Bar</h2><div class="karte hinweis" style="margin-top:12px">Die Getränkekarte ist gleich da.</div>`;
     const ab18 = !!B.daten.ab18, auf = offen();
     const kats = [...new Set(artikel().map((a) => a.kategorie))];
     const zeile = (a) => { const gesperrt = a.alkohol && !ab18, n = B.korb[a.id] || 0;
@@ -46,7 +46,7 @@
       </div>`; };
     const korb = korbListe(), summe = korb.reduce((x, p) => x + p.a.preis * p.n, 0);
     const meine = (B.daten.bestellungen || []).slice(0, 8), deckel = deckelOffen(), dSumme = deckel.reduce((a, b) => a + +b.summe, 0);
-    return `<div class="zeile" style="align-items:flex-end"><div><div class="mono">LIQUIDCLOUDS × CLOUDSTUDIOS</div><h2 style="font-size:24px;margin-top:2px">Studio-Bar</h2></div>
+    return `<div class="zeile" style="align-items:flex-end"><div><div class="mono">IM CLOUDSTUDIOS</div><h2 style="font-size:24px;margin-top:2px">LiquidClouds Bar</h2></div>
       <span class="mono" style="padding:6px 10px;border-radius:999px;border:1px solid ${auf ? 'rgba(127,224,174,.6);color:#7FE0AE' : 'rgba(255,255,255,.2)'}">${auf ? '● GEÖFFNET' : 'GESCHLOSSEN'}</span></div>
       ${auf ? '' : '<div class="karte hinweis" style="margin-top:12px">Die Bar ist gerade zu. Sobald sie öffnet, siehst du es auf der Startseite und kannst hier bestellen.</div>'}
       ${kats.map((k) => `<div class="mono" style="margin-top:18px;color:${/Signature/.test(k) ? '#B9A6FF' : 'var(--leise)'}">${esc(k.toUpperCase())}</div><div class="karte" style="margin-top:6px;padding:2px 14px">${artikel().filter((a) => a.kategorie === k).map(zeile).join('')}</div>`).join('')}
@@ -70,12 +70,12 @@
     if (!B.daten || !B.daten.team) return '';
     const neu = (B.daten.bestellungen || []).filter((b) => b.status === 'offen').length;
     return `<div class="karte zeile" style="margin-top:12px;align-items:center;border-color:${offen() ? 'rgba(127,224,174,.55)' : 'rgba(255,255,255,.17)'}">
-      <span><div class="mono" style="color:${offen() ? '#7FE0AE' : 'var(--leise)'}">${offen() ? '● STUDIO-BAR GEÖFFNET' : 'STUDIO-BAR GESCHLOSSEN'}</div><b>${neu ? neu + ' offene ' + (neu === 1 ? 'Bestellung' : 'Bestellungen') : 'Keine offenen Bestellungen'}</b></span>
+      <span><div class="mono" style="color:${offen() ? '#7FE0AE' : 'var(--leise)'}">${offen() ? '● LIQUIDCLOUDS BAR GEÖFFNET' : 'LIQUIDCLOUDS BAR GESCHLOSSEN'}</div><b>${neu ? neu + ' offene ' + (neu === 1 ? 'Bestellung' : 'Bestellungen') : 'Keine offenen Bestellungen'}</b></span>
       <span class="zeile" style="gap:6px"><button data-bar-tab style="min-height:40px">Bar</button><button data-bar-toggle class="${offen() ? '' : 'primaer'}" style="min-height:40px">${offen() ? 'Schließen' : 'Öffnen'}</button></span></div>`;
   }
 
   function team() {
-    if (!B.daten) return '<div class="karte hinweis" style="margin-top:10px">Studio-Bar noch nicht eingerichtet (Datenbank-Update 11 fehlt).</div>';
+    if (!B.daten) return '<div class="karte hinweis" style="margin-top:10px">LiquidClouds Bar noch nicht eingerichtet (Datenbank-Update 11 fehlt).</div>';
     const alle = B.daten.bestellungen || [];
     const offenL = alle.filter((b) => b.status === 'offen');
     const deckel = {}; deckelOffen().filter((b) => b.status === 'serviert').forEach((b) => { (deckel[b.kunde] = deckel[b.kunde] || { name: b.name, kn: b.kn, summe: 0, n: 0 }); deckel[b.kunde].summe += +b.summe; deckel[b.kunde].n++; });
@@ -96,7 +96,7 @@
     if (!B.daten || !B.daten.team || !kundeId) return '';
     const an = (B.daten.ab18_kunden || []).includes(kundeId);
     const d = deckelOffen(kundeId).reduce((a, b) => a + +b.summe, 0);
-    return `<div class="karte zeile" style="margin-top:12px;padding:10px 12px"><span><b>Studio-Bar</b><br><span class="hinweis">Deckel offen ${eur(d)} · Alkohol ${an ? 'freigegeben (18+)' : 'gesperrt'}</span></span><button data-bar-ab18="${kundeId}" data-an="${an ? '0' : '1'}" style="min-height:40px">${an ? '18+ zurücknehmen' : 'Ausweis 18+ geprüft'}</button></div>`;
+    return `<div class="karte zeile" style="margin-top:12px;padding:10px 12px"><span><b>LiquidClouds Bar</b><br><span class="hinweis">Deckel offen ${eur(d)} · Alkohol ${an ? 'freigegeben (18+)' : 'gesperrt'}</span></span><button data-bar-ab18="${kundeId}" data-an="${an ? '0' : '1'}" style="min-height:40px">${an ? '18+ zurücknehmen' : 'Ausweis 18+ geprüft'}</button></div>`;
   }
 
   window.CS_BAR = { laden, startKarte, kunde, teamKarte, team, akte };
@@ -120,7 +120,7 @@
         B.korb = {}; B.notiz = ''; B.meldung = 'Bestellung ist raus. Wir bringen sie dir.'; C.toast('Bestellung ist raus.'); return neu();
       }
       if (d.barStorno) { if (!confirm('Bestellung stornieren?')) return; await rpc('bar_status_setzen', { p_id: +d.barStorno, p_status: 'storniert' }); C.toast('Storniert.'); return neu(); }
-      if ('barToggle' in d) { await rpc('bar_oeffnen', { p_offen: !offen() }); C.toast(offen() ? 'Bar geschlossen.' : 'Bar ist geöffnet.'); return neu(); }
+      if ('barToggle' in d) { await rpc('bar_oeffnen', { p_offen: !offen() }); C.toast(offen() ? 'LiquidClouds Bar geschlossen.' : 'LiquidClouds Bar ist geöffnet.'); return neu(); }
       if (d.barServiert) { await rpc('bar_status_setzen', { p_id: +d.barServiert, p_status: 'serviert' }); return neu(); }
       if (d.barServbez) { await rpc('bar_status_setzen', { p_id: +d.barServbez, p_status: 'serviert', p_bezahlt: true }); return neu(); }
       if (d.barBezahlt) { await rpc('bar_status_setzen', { p_id: +d.barBezahlt, p_status: 'serviert', p_bezahlt: true }); return neu(); }
