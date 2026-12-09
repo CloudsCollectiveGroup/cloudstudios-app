@@ -86,7 +86,10 @@ label{font-size:12px;color:var(--leise);display:flex;flex-direction:column;gap:4
 .f-grau{background:rgba(138,143,152,.2);border-color:var(--grau);color:#D8DAE0}
 .f-belegt{background:repeating-linear-gradient(135deg,rgba(255,255,255,.1) 0 6px,rgba(255,255,255,.04) 6px 12px);border-color:rgba(255,255,255,.25);color:#C9C9CE}
 .jetzt{position:absolute;top:-6px;bottom:-6px;width:2px;background:var(--gelb);box-shadow:0 0 10px var(--gelb);pointer-events:none}
-.achse{display:flex;justify-content:space-between;margin-left:98px;font-family:'JetBrains Mono';font-size:10px;color:var(--leise)}
+.achse{position:relative;height:14px;margin-left:98px;font-family:'JetBrains Mono';font-size:10px;line-height:14px;color:var(--leise)}
+.achse span{position:absolute;top:0;transform:translateX(-50%);white-space:nowrap}
+.achse span:first-child{transform:none}.achse span:last-child{transform:translateX(-100%)}
+.bahn{background-image:repeating-linear-gradient(90deg,rgba(255,255,255,.07) 0 1px,transparent 1px calc(100% / 24))}
 .tage{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}
 .tage button{flex:none;min-width:58px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:6px 8px;line-height:1.2}
 .legende{display:flex;flex-wrap:wrap;gap:12px;font-size:12px;color:#C9C9CE}
@@ -439,6 +442,7 @@ function anzeige(b, sicht, partner) {
   else titel = b.partner === partner ? (b.grund || 'Eigennutzung') : b.status === 'geschlossen' ? 'Veranstaltung' : b.status === 'angefragt' ? 'Angefragt' : (b.status === 'blockiert' ? 'Blockiert' : 'CloudStudios-Buchung');
   return { titel, f };
 }
+function achseHTML(stil) { return `<div class="achse"${stil ? ` style="${stil}"` : ''}>${[8, 12, 16, 20, 24, 28, 32].map((h) => `<span style="left:${((h - TV) / SPAN * 100).toFixed(3)}%">${String(h % 24).padStart(2, '0')}</span>`).join('')}</div>`; }
 function planHTML(tag, { studios, sicht, partner }) {
   const p = (h) => ((h - TV) / SPAN * 100).toFixed(2) + '%';
   const zeilen = studios.map((sid) => {
@@ -454,7 +458,7 @@ function planHTML(tag, { studios, sicht, partner }) {
     const jetzt = tag === 0 ? `<div class="jetzt" style="left:${p(JETZT)}"></div>` : '';
     return `<div class="planzeile"><div><div style="font-family:'Space Grotesk';font-weight:700">${st.name}</div><div class="hinweis">${st.sub}</div></div><div class="bahn">${bloecke}${jetzt}</div></div>`;
   }).join('');
-  return `<div class="achse"><span>08</span><span>12</span><span>16</span><span>20</span><span>00</span><span>04</span><span>08</span></div><div class="plan" style="margin-top:6px">${zeilen}</div>`;
+  return `${achseHTML()}<div class="plan" style="margin-top:6px">${zeilen}</div>`;
 }
 const KURZ = { s1: 'S1', s3: 'S3', s4: 'S4', s5: 'S5', lounge: 'LG' };
 const montagVon = (i) => { const wd = (datum(i).getUTCDay() + 6) % 7; return i - wd; };
@@ -474,7 +478,7 @@ function kalenderHTML(k, { studios, sicht, partner, schmal }) {
     const zeilen = Array.from({ length: 7 }, (_, j) => {
       const i = mo + j, d = datum(i), vorbei = i < min, ausser = i >= TAGE.length;
       const bahnen = studios.map((sid) => {
-        const bl = vorbei || ausser ? '' : S.buchungen.filter((b) => aktiv(b) && b.tag === i && b.studio === sid).map((b) => { const a = anzeige(b, sicht, partner); return `<div class="block f-${a.f}" ${sicht === 'intern' ? `data-detail="${b.id}" role="button" tabindex="0" style="cursor:pointer;` : 'style="'}left:${p(Math.max(8, b.von))};width:calc(${((b.bis - Math.max(8, b.von)) / 16 * 100).toFixed(2)}% - 2px);top:1px;bottom:1px;padding:0 4px;font-size:10px;line-height:16px;border-left-width:2px" title="${esc(a.titel)} ${H(b.von)}–${H(b.bis)}">${schmal ? '' : esc(a.titel)}</div>`; }).join('');
+        const bl = vorbei || ausser ? '' : S.buchungen.filter((b) => aktiv(b) && b.tag === i && b.studio === sid).map((b) => { const a = anzeige(b, sicht, partner); return `<div class="block f-${a.f}" ${sicht === 'intern' ? `data-detail="${b.id}" role="button" tabindex="0" style="cursor:pointer;` : 'style="'}left:${p(Math.max(TV, b.von))};width:calc(${((Math.min(TB, b.bis) - Math.max(TV, b.von)) / SPAN * 100).toFixed(2)}% - 2px);top:1px;bottom:1px;padding:0 4px;font-size:10px;line-height:16px;border-left-width:2px" title="${esc(a.titel)} ${H(b.von)}–${H(b.bis)}">${schmal ? '' : esc(a.titel)}</div>`; }).join('');
         return `<div style="display:grid;grid-template-columns:24px minmax(0,1fr);gap:4px;align-items:center"><span class="mono" style="font-size:9px">${KURZ[sid]}</span><div class="bahn" style="height:20px;border-radius:5px">${bl}${i === 0 ? `<div class="jetzt" style="left:${p(JETZT)};top:-2px;bottom:-2px"></div>` : ''}</div></div>`;
       }).join('');
       const kopf = `${WT[d.getUTCDay()]} ${d.getUTCDate()}.${d.getUTCMonth() + 1}.`;
@@ -482,7 +486,7 @@ function kalenderHTML(k, { studios, sicht, partner, schmal }) {
         ${vorbei || ausser ? `<span>${kopf}</span>` : `<button ${attr}="${i}" data-zu="tag" style="min-height:44px;padding:0 6px;font-size:12px;${i === 0 ? 'border-color:var(--gelb);color:var(--gelb)' : ''}">${kopf}</button>`}
         <div style="display:flex;flex-direction:column;gap:3px">${bahnen}</div></div>`;
     }).join('');
-    inhalt = `<div class="achse" style="margin-left:${schmal ? 82 : 106}px"><span>08</span><span>12</span><span>16</span><span>20</span><span>24</span></div>${zeilen}`;
+    inhalt = `${achseHTML(`margin-left:${schmal ? 82 : 106}px`)}${zeilen}`;
   } else {
     const erster = Date.UTC(Y, M, 1), tim = new Date(Date.UTC(Y, M + 1, 0)).getUTCDate();
     const versatz = (new Date(erster).getUTCDay() + 6) % 7, idx0 = Math.round((erster - HEUTE) / 864e5);
@@ -898,7 +902,7 @@ function kunde() {
     const wa = (t) => `https://wa.me/4915750093390?text=${encodeURIComponent(t)}`;
     const infoKarte = (m, titel, text, link) => `<div class="karte sk"><div class="sk-bild hoch" role="img" aria-label="${esc(titel)}">${motivHTML(m)}</div><div class="sk-text"><b class="n">${esc(titel)}</b><div class="hinweis">${esc(text)}</div>${link ? `<div class="sk-zeile"><a href="${link[1]}" target="_blank" rel="noopener" style="flex:1;display:flex;align-items:center;justify-content:center;min-height:40px;border-radius:14px;border:1px solid rgba(255,255,255,.2);color:inherit;text-decoration:none;font-size:12px;font-weight:600;line-height:1.2;text-align:center;padding:4px 8px;background:rgba(255,255,255,.06)">${esc(link[0])}</a></div>` : ''}</div></div>`;
     const xmasHTML = XMAS_ZW ? `<div class="xmas-kopf"><span class="mono">WEIHNACHTEN${XMAS ? ' · NUR BIS 31.12.' : ' · ZWISCHEN DEN JAHREN'}</span></div>
-    <div class="hinweis" style="margin-top:2px">${XMAS ? 'Bonus-Credits gibt es obendrauf: gültig in Studio 1 und Basement Studio 3, 3 Monate ab Zahlung.' : 'Studio 1 vergünstigt bis 02.01.'}</div>
+    <div class="hinweis" style="margin-top:2px">${XMAS ? 'Bonus-Credits gibt es obendrauf: einlösbar in Studio 1, 3 Monate ab Zahlung.' : 'Studio 1 vergünstigt bis 02.01.'}</div>
     <div class="shopraster">${XMAS ? SHOP.weihnachten.map((a) => `<div class="karte sk">${bildbox(a)}<div class="sk-text"><b class="n">${esc(a.name)}</b><div class="hinweis">${esc(a.info)}</div><div class="sk-zeile"><span class="p">${a.preis} €</span>${knopf(a)}</div></div></div>`).join('') : ''}
       ${XMAS ? infoKarte(['s5-01', 'CLOUDSMEMBER · −20 %', 'Dein fester', 'Studioplatz.'], 'Mitgliedschaft 3 Monate −20 %', 'Tarif S oder M, Abschluss bis 31.12. Wir schicken Ihnen den Vertrag.', ['Anfragen per WhatsApp', wa('Hallo CloudStudios, ich interessiere mich für die Weihnachts-Mitgliedschaft (3 Monate −20 %).')]) : ''}
       ${infoKarte(['s1-09', '24.12.–02.01. · STUDIO 1', 'Zwischen den', 'Jahren.'], 'Zwischen den Jahren', 'Studio 1 vom 24.12. bis 02.01. für 12,00 € pro Stunde statt 15,00 €.', ['Buchen per WhatsApp', wa('Hallo CloudStudios, ich möchte Studio 1 zwischen den Jahren buchen.')])}

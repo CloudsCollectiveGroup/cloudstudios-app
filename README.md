@@ -43,6 +43,7 @@ Buchungs-App für CloudStudios mit Credit-Konten. Aufbau wie die Clouds-Records-
 - Gesperrte Konten (`profiles.aktiv = false`) können sich nicht anmelden und nicht buchen
 - Puffer: Wechselzeit ist in der Stunde enthalten, räumen bis :45 (Anzeige in der App)
 - Doppelbuchungen technisch ausgeschlossen
+- Bonus-Credits nur in Studio 1 (seit 09.12.2026, 08_bonus_nur_studio1.sql)
 - Älteste Credits zuerst; Paket 3 Monate ab Zahlungseingang; Mitglieds-, Label- und Basement-Credits bis Monatsende
 - Kontostand nur über Funktionen änderbar, jede Aktion im Protokoll
 
