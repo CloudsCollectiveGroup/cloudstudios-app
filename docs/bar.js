@@ -37,11 +37,11 @@
   function startKarte() {
     if (!B.daten) return '';
     if (offen()) return `<button data-ktab="bar" class="karte" style="margin-top:12px;display:block;width:100%;text-align:left;border-color:rgba(127,224,174,.55);background:linear-gradient(135deg,rgba(52,199,123,.18),rgba(167,123,255,.12))">
-      <span style="display:flex;align-items:center;gap:14px"><img src="bilder/lc-logo.png" alt="LiquidClouds" style="width:58px;height:58px;border-radius:50%;flex:none;box-shadow:0 0 22px rgba(140,123,255,.45)">
+      <span style="display:flex;align-items:center;gap:14px"><span class="lc-ring"><img src="bilder/lc-logo.png" alt="LiquidClouds"></span>
       <span><span class="mono" style="color:#7FE0AE;display:block">● LIQUIDCLOUDS BAR GEÖFFNET</span><b style="font-size:17px;display:block;margin-top:2px">Die Bar ist offen.</b>
       <span class="hinweis">Kaffee, Mocktails und Cocktails – direkt ins Studio. Jetzt bestellen ›</span></span></span></button>`;
     const d = deckelOffen(B.daten.team ? S.kunde || '-' : null).reduce((a, b) => a + +b.summe, 0);
-    return `<button data-ktab="bar" class="karte zeile" style="margin-top:12px;width:100%;text-align:left;padding:10px 14px"><span style="display:flex;align-items:center;gap:12px"><img src="bilder/lc-logo.png" alt="" style="width:40px;height:40px;border-radius:50%;flex:none;opacity:.85"><span><b>LiquidClouds Bar</b><br><span class="hinweis">Getränkekarte · gerade geschlossen${d ? ' · Deckel ' + eur(d) : ''}</span></span></span><span class="hinweis">›</span></button>`;
+    return `<button data-ktab="bar" class="karte zeile" style="margin-top:12px;width:100%;text-align:left;padding:10px 14px"><span style="display:flex;align-items:center;gap:12px"><span class="lc-ring klein zu"><img src="bilder/lc-logo.png" alt=""></span><span><b>LiquidClouds Bar</b><br><span class="hinweis">Getränkekarte · gerade geschlossen${d ? ' · Deckel ' + eur(d) : ''}</span></span></span><span class="hinweis">›</span></button>`;
   }
 
   // LiquidClouds-Look (schwarz, LC-Logo, Serifen-Überschriften wie auf der Karte)
@@ -102,6 +102,16 @@
 .lc .lc-katkopf.auf .pfeil{transform:rotate(180deg)}
 .lc .lc-katliste{animation:lcauf .18s ease-out}
 @keyframes lcauf{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+.lc-ring{position:relative;flex:none;width:64px;height:64px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;animation:lcschweb 4s ease-in-out infinite}
+.lc-ring::before{content:'';position:absolute;inset:-3px;border-radius:50%;background:conic-gradient(from 0deg,#8C7BFF,#34C77B,#7BBDFF,#8C7BFF);animation:lcdreh 3.5s linear infinite;filter:blur(.5px)}
+.lc-ring::after{content:'';position:absolute;inset:-10px;border-radius:50%;background:radial-gradient(circle,rgba(140,123,255,.45),transparent 70%);animation:lcglow 2.4s ease-in-out infinite;z-index:-1}
+.lc-ring img{position:relative;width:100%;height:100%;border-radius:50%;object-fit:cover;background:#000;border:2px solid #05050a}
+.lc-ring.klein{width:42px;height:42px}
+.lc-ring.zu{animation:none}.lc-ring.zu::before{animation:none;background:rgba(255,255,255,.18)}.lc-ring.zu::after{display:none}
+@keyframes lcdreh{to{transform:rotate(360deg)}}
+@keyframes lcschweb{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
+@keyframes lcglow{0%,100%{opacity:.55}50%{opacity:1}}
+@media (prefers-reduced-motion:reduce){.lc-ring,.lc-ring::before,.lc-ring::after{animation:none}}
 @keyframes lcpuls{0%,100%{opacity:1}50%{opacity:.35}}
 @media (min-width:820px){#lc-pill{left:auto;right:24px;transform:none;bottom:24px}}
 `;
@@ -166,7 +176,7 @@
     const deckel = deckelOffen().reduce((a, b) => a + +b.summe, 0);
     return `<div class="karte lc-dash ${auf ? 'auf' : ''}" style="margin-top:12px">
       <div class="zeile" style="align-items:center;gap:14px;justify-content:flex-start">
-        <img src="bilder/lc-logo.png" alt="LiquidClouds" class="lc-dash-logo">
+        <span class="lc-ring ${auf ? '' : 'zu'}"><img src="bilder/lc-logo.png" alt="LiquidClouds"></span>
         <span style="flex:1;min-width:0"><span class="mono" style="display:block;color:${auf ? '#7FE0AE' : '#FF8A8D'}">${auf ? '● LIQUIDCLOUDS BAR GEÖFFNET' : '● LIQUIDCLOUDS BAR GESCHLOSSEN'}</span>
           <b style="font-size:17px;display:block;margin-top:2px">${neu ? neu + ' offene ' + (neu === 1 ? 'Bestellung' : 'Bestellungen') : 'Keine offenen Bestellungen'}</b>
           <span class="hinweis">Heute ${eur(umsatz)} · offene Deckel ${eur(deckel)}</span></span>
