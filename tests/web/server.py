@@ -34,7 +34,7 @@ class H(http.server.SimpleHTTPRequestHandler):
                 k.execute("select proretset from pg_proc where proname=%s and pronamespace='public'::regnamespace limit 1", (name,))
                 srf = k.fetchone()[0]
                 teile = ', '.join(f"{n} => %s" for n in args)
-                vals = [psycopg2.extras.Json(v) if isinstance(v, dict) else v for v in args.values()]
+                vals = [psycopg2.extras.Json(v) if isinstance(v, dict) or (isinstance(v, list) and any(isinstance(x, dict) for x in v)) else v for v in args.values()]
                 if srf:
                     k.execute(f"select * from {name}({teile})", vals); cols = [d[0] for d in k.description]
                     data = [{c2: wert(v) for c2, v in zip(cols, r)} for r in k.fetchall()]

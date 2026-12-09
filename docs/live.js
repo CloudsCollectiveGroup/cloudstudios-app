@@ -192,7 +192,7 @@
   async function laden() {
     if (ladeLauf) return ladeLauf;
     ladeLauf = (async () => {
-      try { const rueck = ICH && ICH.rolle !== 'kunde'; abbilden(await rpc('app_daten', rueck ? { p_von: new Date(Date.now() - 63 * 864e5).toISOString() } : {})); if (!rueck && ICH && ICH.rolle !== 'kunde') { abbilden(await rpc('app_daten', { p_von: new Date(Date.now() - 63 * 864e5).toISOString() })); } await abrechnungLaden(); vorschauAnwenden(); C.render(); leiste(); if (S.kontoMeldung) C.meldung('f-konto-msg', S.kontoMeldung.t, S.kontoMeldung.ok); }
+      try { const rueck = ICH && ICH.rolle !== 'kunde'; abbilden(await rpc('app_daten', rueck ? { p_von: new Date(Date.now() - 63 * 864e5).toISOString() } : {})); if (!rueck && ICH && ICH.rolle !== 'kunde') { abbilden(await rpc('app_daten', { p_von: new Date(Date.now() - 63 * 864e5).toISOString() })); } await abrechnungLaden(); if (window.CS_BAR) await window.CS_BAR.laden(); vorschauAnwenden(); C.render(); leiste(); if (S.kontoMeldung) C.meldung('f-konto-msg', S.kontoMeldung.t, S.kontoMeldung.ok); }
       finally { ladeLauf = null; }
     })();
     return ladeLauf;
@@ -303,7 +303,7 @@
   }, true);
   // In der Vorschau: nur Blättern und Ansehen, keine Aktionen
   const VS_ERLAUBT = new Set(['aktezu', 'detailzu', 'detail', 'ansicht', 'ktag', 'kftag', 'kptag', 'ktab', 'fstudio', 'fuer', 'fextra', 'galerie', 'raumzu', 'raum', 'raumbuchen',
-    'ptab', 'etab', 'mtab', 'ikal', 'itab', 'iart', 'bmodus', 'eart', 'egetraenk', 'esnacks', 'korbplus', 'korbminus', 'zu', 'gelesen', 'liveVorschau', 'vsZu', 'vsArt', 'vsLos', 'vsEnde']);
+    'ptab', 'etab', 'mtab', 'ikal', 'itab', 'iart', 'bmodus', 'eart', 'egetraenk', 'esnacks', 'korbplus', 'korbminus', 'zu', 'gelesen', 'liveVorschau', 'vsZu', 'vsArt', 'vsLos', 'vsEnde', 'barPlus', 'barMinus', 'barZahlart', 'barTab']);
   window.addEventListener('click', (e) => {
     if (!VS.aktiv) return;
     const t = e.target.closest('button,[data-detail]'); if (!t) return;
@@ -318,7 +318,7 @@
   const PUSH_ARTEN = {
     kunde: [['bestaetigt', 'Buchung bestätigt'], ['verbindlich', 'Buchung verbindlich (24 Std. vorher, Türcode in der App)'], ['storno', 'Storno oder abgelaufene Reservierung'], ['ablauf', 'Credits laufen in 7 Tagen ab']],
     partner: [['p_buchung', 'Neue Buchung in Ihrem Studio'], ['p_storno', 'Stornierung in Ihrem Studio'], ['mitteilung', 'Mitteilung von CloudStudios'], ['abrechnung', 'Abrechnung zur Prüfung (am 1.)']],
-    team: [['anfrage', 'Neue Anfrage'], ['buchung', 'Buchungen und Stornos'], ['zahlung', 'Offene Zahlungen (täglich ab 10 Uhr)'], ['mitteilung', 'Mitteilungen von Partnern'], ['zustand', 'Zustandsmeldungen']],
+    team: [['bar', 'Bar-Bestellungen'], ['anfrage', 'Neue Anfrage'], ['buchung', 'Buchungen und Stornos'], ['zahlung', 'Offene Zahlungen (täglich ab 10 Uhr)'], ['mitteilung', 'Mitteilungen von Partnern'], ['zustand', 'Zustandsmeldungen']],
   };
   const pushArten = () => {
     const r = ICH?.rolle; let l = r === 'kunde' ? PUSH_ARTEN.kunde : r === 'partner' ? PUSH_ARTEN.partner.slice() : PUSH_ARTEN.team.slice();

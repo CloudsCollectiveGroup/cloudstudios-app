@@ -14,7 +14,7 @@ def sh(cmd):
 
 def frische_db():
     sh(f'psql -h /tmp -p 5433 -U postgres -q -c "drop database if exists {DB}" -c "create database {DB}"')
-    for f in ("tests/00_supabase_stub.sql", "supabase/01_schema.sql", "supabase/03_app_daten.sql", "supabase/04_push.sql", "supabase/05_label.sql", "supabase/06_anfragen_erinnerung.sql", "supabase/07_label_fuer_artists.sql", "supabase/08_bonus_nur_studio1.sql", "supabase/09_label_bucher_setzen.sql", "supabase/10_label_ab_1_stunde.sql"):
+    for f in ("tests/00_supabase_stub.sql", "supabase/01_schema.sql", "supabase/03_app_daten.sql", "supabase/04_push.sql", "supabase/05_label.sql", "supabase/06_anfragen_erinnerung.sql", "supabase/07_label_fuer_artists.sql", "supabase/08_bonus_nur_studio1.sql", "supabase/09_label_bucher_setzen.sql", "supabase/10_label_ab_1_stunde.sql", "supabase/11_studio_bar.sql"):
         sh(f"psql -h /tmp -p 5433 -U postgres -q -v ON_ERROR_STOP=1 -d {DB} -f {ROOT}/{f}")
 
 frische_db()
@@ -454,6 +454,29 @@ neu_prod = benutzer("Amir", kn="KN - 031")
 check("Nur Admin setzt Producer-Recht", PR.fehler("select label_bucher_setzen(%s, true)", neu_prod) == "KEIN_ZUGRIFF")
 check("Admin setzt Producer-Recht", Als(cem).fehler("select label_bucher_setzen(%s, true)", neu_prod) is None and su("select label_bucher from profiles where id=%s", neu_prod)[0][0])
 check("Admin nimmt Producer-Recht zurück", Als(cem).fehler("select label_bucher_setzen(%s, false)", neu_prod) is None and not su("select label_bucher from profiles where id=%s", neu_prod)[0][0])
+
+# 11 · Studio-Bar
+import json as _j
+CEM = Als(cem); gast = benutzer("Barkunde", kn="KN-199"); BK = Als(gast)
+check("Bar zu: Bestellen geht nicht", BK.fehler("select bar_bestellen(%s::jsonb, 'deckel')", _j.dumps([{"id": "cola", "menge": 1}])) == "BAR_GESCHLOSSEN")
+check("Kunde darf Bar nicht öffnen", BK.fehler("select bar_oeffnen(true)") == "KEIN_ZUGRIFF")
+check("Team öffnet die Bar", CEM.fehler("select bar_oeffnen(true)") is None)
+check("Alkohol ohne 18+-Freigabe abgelehnt", BK.fehler("select bar_bestellen(%s::jsonb, 'deckel')", _j.dumps([{"id": "negroni", "menge": 1}])) == "NUR_AB_18")
+b1 = BK.q("select bar_bestellen(%s::jsonb, 'deckel')", _j.dumps([{"id": "cola", "menge": 2}, {"id": "espresso", "menge": 1}]))[0][0]
+check("Alkoholfrei auf Deckel: Summe vom Server (2×2,50 + 2,00)", float(su("select summe from bar_bestellungen where id=%s", b1)[0][0]) == 7.0)
+check("Preis aus der Karte, nicht vom Kunden", BK.fehler("select bar_bestellen(%s::jsonb, 'deckel')", _j.dumps([{"id": "gibtsnicht", "menge": 1}])) == "ARTIKEL_UNBEKANNT")
+check("Team bestätigt 18+", CEM.fehler("select bar_ab18_setzen(%s, true)", gast) is None)
+b2 = BK.q("select bar_bestellen(%s::jsonb, 'sofort')", _j.dumps([{"id": "negroni", "menge": 1}]))[0][0]
+check("Mit 18+-Freigabe: Cocktail bestellbar", float(su("select summe from bar_bestellungen where id=%s", b2)[0][0]) == 10.0)
+d = BK.q("select bar_daten()")[0][0]
+check("Kunde sieht nur eigene Bestellungen", all(x["kunde"] == gast for x in d["bestellungen"]) and len(d["bestellungen"]) == 2)
+check("Kunde storniert eigene offene Bestellung", BK.fehler("select bar_status_setzen(%s, 'storniert')", b2) is None)
+check("Kunde kann nicht selbst servieren", BK.fehler("select bar_status_setzen(%s, 'serviert')", b1) == "KEIN_ZUGRIFF")
+check("Team serviert", CEM.fehler("select bar_status_setzen(%s, 'serviert')", b1) is None)
+check("Deckel abrechnen mit Rechnungsnummer", float(CEM.q("select bar_abrechnen(%s, 'RN_051_LC')", gast)[0][0]) == 7.0)
+check("Deckel danach bezahlt", su("select bezahlt, rechnung from bar_bestellungen where id=%s", b1)[0] == (True, "RN_051_LC"))
+check("Team sieht alle Bestellungen", len(CEM.q("select bar_daten()")[0][0]["bestellungen"]) >= 2)
+CEM.q("select bar_oeffnen(false)")
 
 print(f"\n{ok} bestanden, {len(fails)} fehlgeschlagen")
 if fails: print("Fehlgeschlagen:", *fails, sep="\n  - "); sys.exit(1)

@@ -45,6 +45,7 @@ Buchungs-App für CloudStudios mit Credit-Konten. Aufbau wie die Clouds-Records-
 - Doppelbuchungen technisch ausgeschlossen
 - Bonus-Credits nur in Studio 1 (seit 09.12.2026, 08_bonus_nur_studio1.sql)
 - Producer-Konten (Clouds Records · Producer) dürfen für Label-Artists buchen; Recht per label_bucher_setzen (09_label_bucher_setzen.sql)
+- Studio-Bar (11_studio_bar.sql, docs/bar.js): Team öffnet die Bar, Kunden bestellen aus der LiquidClouds-Karte auf Deckel oder sofort; Alkohol nur mit 18+-Bestätigung; Deckel-Abrechnung mit LC-Rechnungsnummer
 - Älteste Credits zuerst; Paket 3 Monate ab Zahlungseingang; Mitglieds-, Label- und Basement-Credits bis Monatsende
 - Kontostand nur über Funktionen änderbar, jede Aktion im Protokoll
 
