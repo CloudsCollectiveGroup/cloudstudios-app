@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="bilder/icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=DM+Sans:opsz,wght@9..40,500;9..40,700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
 /* VOICE: nüchterner Kontrollraum, knapp, deutsch
    IDEA: Studio-Mischpult bei Nacht: drei Kanäle (Intern, Kunde, Partner) auf einem Pult
@@ -49,11 +49,20 @@ label{font-size:12px;color:var(--leise);display:flex;flex-direction:column;gap:4
 .sk{padding:0;overflow:hidden;display:flex;flex-direction:column;border-radius:20px}
 .sk-bild{position:relative;aspect-ratio:1/1;background:#1B2A5E;overflow:hidden}
 .sk-bild img{width:100%;height:100%;object-fit:cover;display:block}
-.sk-plus{position:absolute;left:8px;bottom:8px;background:#D7263D;color:#fff;font:700 12px/1 'Space Grotesk',sans-serif;letter-spacing:.04em;padding:6px 10px;border-radius:999px;box-shadow:0 3px 10px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.35)}
+.sk-plus{position:absolute;right:8px;top:8px;z-index:2;background:#D7263D;color:#fff;font:700 12px/1 'Space Grotesk',sans-serif;letter-spacing:.04em;padding:6px 10px;border-radius:999px;box-shadow:0 3px 10px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.35)}
 .sk-plakat{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9%;text-align:center;padding:10%;background:radial-gradient(120% 90% at 50% 0%,#2C4592,#1B2A5E 60%,#141F47)}
 .sk-plakat i{font-style:normal;font:700 clamp(8px,2.4vw,11px)/1 'Space Grotesk',sans-serif;text-transform:uppercase;letter-spacing:.06em;border:1.5px solid rgba(255,255,255,.85);border-radius:999px;padding:5px 9px;white-space:nowrap}
 .sk-plakat b{font:700 clamp(17px,5.6vw,26px)/1 'Space Grotesk',sans-serif;text-transform:uppercase;letter-spacing:.02em;text-shadow:0 2px 0 rgba(0,0,0,.35)}
 .sk-plakat span{background:#F2C84B;color:#121A33;font:700 clamp(15px,4.8vw,22px)/1 'Space Grotesk',sans-serif;padding:9px 14px;border-radius:10px;transform:rotate(-2deg);box-shadow:0 4px 12px rgba(0,0,0,.35)}
+.sk-motiv{position:absolute;inset:0;background-size:cover;background-position:center}
+.sk-motiv::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(7,6,12,.45) 0%,rgba(7,6,12,0) 20%,rgba(7,6,12,.1) 42%,rgba(7,6,12,.88) 76%,#07060C 100%)}
+.sk-fenster{position:absolute;left:0;right:0;bottom:0;z-index:1;padding:0 9% 9%}
+.sk-fenster small{display:block;color:#8C7BFF;font:700 clamp(7.5px,2.1vw,10px)/1.25 'DM Sans',Inter,sans-serif;letter-spacing:.22em;text-transform:uppercase;margin-bottom:6px}
+.sk-fenster b{display:block;color:#fff;font:700 clamp(17px,5.4vw,25px)/1.02 'DM Sans',Inter,sans-serif;letter-spacing:-.01em}
+.sk-fenster b em{font-style:normal;color:#8C7BFF}
+.sk-fenster hr{width:22%;border:0;border-top:2px solid #8C7BFF;margin:9px 0 0}
+.sk-marke{position:absolute;left:9%;top:7%;z-index:1;color:#fff;font:700 clamp(7px,1.9vw,9.5px)/1 'DM Sans',Inter,sans-serif;letter-spacing:.26em}
+.sk-bild.hoch{aspect-ratio:4/5}
 .sk-text{padding:10px 12px 12px;display:flex;flex-direction:column;gap:6px;flex:1}
 .sk-text b.n{font-size:14px;line-height:1.25}
 .sk-text .hinweis{font-size:12px;line-height:1.3}
@@ -214,9 +223,9 @@ const EVENTS = {
 const AKTION = { bis: Date.UTC(2027, 0, 1), zwischenBis: Date.UTC(2027, 0, 3), bonus: { p10: 5, p20: 10, p30: 15, p40: 20 } };
 const XMAS = HEUTE < AKTION.bis, XMAS_ZW = HEUTE < AKTION.zwischenBis;
 const SHOP = {
-  pakete: [{ id: 'p10', name: '10 Credits', preis: 145, credits: 10, info: '14,50 € pro Credit', bild: 'credits-10' }, { id: 'p20', name: '20 Credits', preis: 280, credits: 20, info: '14,00 € pro Credit', bild: 'credits-20' }, { id: 'p30', name: '30 Credits', preis: 415, credits: 30, info: '13,83 € pro Credit', bild: 'credits-30' }, { id: 'p40', name: '40 Credits', preis: 540, credits: 40, info: '13,50 € pro Credit', bild: 'credits-40' }],
-  gutscheine: [{ id: 'g4', name: 'Gutschein 4 Std. Studio 1', preis: 60, credits: 4, info: 'zum Verschenken · 3 Monate ab Einlösung', titel: '4 Stunden', etikett: 'Gutschein · Studio 1' }, { id: 'g8', name: 'Gutschein 8 Std. Studio 1', preis: 120, credits: 8, info: 'zum Verschenken · 3 Monate ab Einlösung', titel: '8 Stunden', etikett: 'Gutschein · Studio 1' }],
-  weihnachten: [{ id: 'gx6', name: 'Weihnachts-Gutschein 4 + 2 Std. Studio 1', preis: 60, credits: 4, extra: 2, info: '6 Stunden Studio 1 · nur 10,00 € pro Stunde', bild: 'xmas-gutschein' }],
+  pakete: [{ id: 'p10', name: '10 Credits', preis: 145, credits: 10, info: '14,50 € pro Credit', motiv: ['s1-05', 'CREDIT-PAKET', 'Dein', 'Einstieg.'] }, { id: 'p20', name: '20 Credits', preis: 280, credits: 20, info: '14,00 € pro Credit', motiv: ['s1-02', 'CREDIT-PAKET', 'Deine nächste', 'EP.'] }, { id: 'p30', name: '30 Credits', preis: 415, credits: 30, info: '13,83 € pro Credit', motiv: ['s5-06', 'CREDIT-PAKET', 'Mehr Sessions,', 'mehr Sound.'] }, { id: 'p40', name: '40 Credits', preis: 540, credits: 40, info: '13,50 € pro Credit', motiv: ['s5-05', 'CREDIT-PAKET', 'Bester Preis', 'pro Stunde.'] }],
+  gutscheine: [{ id: 'g4', name: 'Gutschein 4 Std. Studio 1', preis: 60, credits: 4, info: 'zum Verschenken · 3 Monate ab Einlösung', motiv: ['s1-08', 'GUTSCHEIN · STUDIO 1', 'Musik', 'verschenken.'] }, { id: 'g8', name: 'Gutschein 8 Std. Studio 1', preis: 120, credits: 8, info: 'zum Verschenken · 3 Monate ab Einlösung', motiv: ['s1-01', 'GUTSCHEIN · STUDIO 1', 'Ein ganzer', 'Studiotag.'] }],
+  weihnachten: [{ id: 'gx6', name: 'Weihnachts-Gutschein 4 + 2 Std. Studio 1', preis: 60, credits: 4, extra: 2, info: '6 Stunden Studio 1 · nur 10,00 € pro Stunde', motiv: ['s1-03', 'WEIHNACHTEN · STUDIO 1', '4 + 2 Stunden', 'geschenkt.'] }],
   merch: [{ id: 'm1', name: 'Clouds Records Shirt' }, { id: 'm2', name: 'Clouds Records Hoodie' }, { id: 'm3', name: 'CloudStudios Cap' }]
 };
 // Bonus-Credits im Aktionszeitraum (nur Studio 1 und 3, 3 Monate gültig)
@@ -882,17 +891,18 @@ function kunde() {
     const summe = posten.reduce((x, p) => x + p.a.preis * p.n, 0);
     const plus = (a) => aktionBonus(a.id) + (a.extra || 0);
     const knopf = (a) => `${S.korb[a.id] ? `<button data-korbminus="${a.id}" aria-label="Weniger">−</button><b style="min-width:14px;text-align:center">${S.korb[a.id]}</b>` : ''}<button data-korbplus="${a.id}" aria-label="${esc(a.name)} in den Warenkorb" class="${S.korb[a.id] ? '' : 'primaer'}">+</button>`;
-    const bildbox = (a) => `<div class="sk-bild">${a.bild ? `<img src="bilder/shop/${a.bild}.jpg" alt="${esc(a.name)} · ${a.preis} €" loading="lazy">` : `<div class="sk-plakat" aria-hidden="true"><i>${esc(a.etikett || 'CloudStudios')}</i><b>${esc(a.titel || a.name)}</b><span>${eur(a.preis)}</span></div>`}${aktionBonus(a.id) ? `<div class="sk-plus">+${aktionBonus(a.id)} BONUS</div>` : ''}</div>`;
+    const motivHTML = (m, ohneMarke) => `<div class="sk-motiv" style="background-image:url('bilder/${m[0].includes('/') ? m[0] : m[0] + '.jpg'}')"></div>${ohneMarke ? '' : '<div class="sk-marke">CLOUDSTUDIOS</div>'}<div class="sk-fenster"><small>${esc(m[1])}</small><b>${esc(m[2])}<br><em>${esc(m[3])}</em></b><hr></div>`;
+    const bildbox = (a) => `<div class="sk-bild hoch" role="img" aria-label="${esc(a.name)}">${a.motiv ? motivHTML(a.motiv, aktionBonus(a.id) > 0) : ''}${aktionBonus(a.id) ? `<div class="sk-plus">+${aktionBonus(a.id)} BONUS</div>` : ''}</div>`;
     const karte = (a) => { const b = aktionBonus(a.id); const info = b ? `${fmt(a.credits + b)} Credits · ${(a.preis / (a.credits + b)).toFixed(2).replace('.', ',')} € pro Credit` : a.info;
       return `<div class="karte sk">${bildbox(a)}<div class="sk-text"><b class="n">${esc(a.name)}${b ? ` <span style="color:#FF8A94">+ ${b}</span>` : ''}</b><div class="hinweis">${esc(info)}</div><div class="sk-zeile"><span class="p">${a.preis} €</span>${knopf(a)}</div></div></div>`; };
     const wa = (t) => `https://wa.me/4915750093390?text=${encodeURIComponent(t)}`;
-    const infoKarte = (bild, titel, text, link) => `<div class="karte sk"><div class="sk-bild"><img src="bilder/shop/${bild}.jpg" alt="${esc(titel)}" loading="lazy"></div><div class="sk-text"><b class="n">${esc(titel)}</b><div class="hinweis">${esc(text)}</div>${link ? `<div class="sk-zeile"><a href="${link[1]}" target="_blank" rel="noopener" style="flex:1;display:flex;align-items:center;justify-content:center;min-height:40px;border-radius:14px;border:1px solid rgba(255,255,255,.2);color:inherit;text-decoration:none;font-size:12px;font-weight:600;line-height:1.2;text-align:center;padding:4px 8px;background:rgba(255,255,255,.06)">${esc(link[0])}</a></div>` : ''}</div></div>`;
+    const infoKarte = (m, titel, text, link) => `<div class="karte sk"><div class="sk-bild hoch" role="img" aria-label="${esc(titel)}">${motivHTML(m)}</div><div class="sk-text"><b class="n">${esc(titel)}</b><div class="hinweis">${esc(text)}</div>${link ? `<div class="sk-zeile"><a href="${link[1]}" target="_blank" rel="noopener" style="flex:1;display:flex;align-items:center;justify-content:center;min-height:40px;border-radius:14px;border:1px solid rgba(255,255,255,.2);color:inherit;text-decoration:none;font-size:12px;font-weight:600;line-height:1.2;text-align:center;padding:4px 8px;background:rgba(255,255,255,.06)">${esc(link[0])}</a></div>` : ''}</div></div>`;
     const xmasHTML = XMAS_ZW ? `<div class="xmas-kopf"><span class="mono">WEIHNACHTEN${XMAS ? ' · NUR BIS 31.12.' : ' · ZWISCHEN DEN JAHREN'}</span></div>
     <div class="hinweis" style="margin-top:2px">${XMAS ? 'Bonus-Credits gibt es obendrauf: gültig in Studio 1 und Basement Studio 3, 3 Monate ab Zahlung.' : 'Studio 1 vergünstigt bis 02.01.'}</div>
     <div class="shopraster">${XMAS ? SHOP.weihnachten.map((a) => `<div class="karte sk">${bildbox(a)}<div class="sk-text"><b class="n">${esc(a.name)}</b><div class="hinweis">${esc(a.info)}</div><div class="sk-zeile"><span class="p">${a.preis} €</span>${knopf(a)}</div></div></div>`).join('') : ''}
-      ${XMAS ? infoKarte('xmas-mitglied', 'Mitgliedschaft 3 Monate −20 %', 'Tarif S oder M, Abschluss bis 31.12. Wir schicken Ihnen den Vertrag.', ['Anfragen per WhatsApp', wa('Hallo CloudStudios, ich interessiere mich für die Weihnachts-Mitgliedschaft (3 Monate −20 %).')]) : ''}
-      ${infoKarte('xmas-zwischen', 'Zwischen den Jahren', 'Studio 1 vom 24.12. bis 02.01. für 12,00 € pro Stunde statt 15,00 €.', ['Buchen per WhatsApp', wa('Hallo CloudStudios, ich möchte Studio 1 zwischen den Jahren buchen.')])}
-      ${XMAS ? infoKarte('xmas-tlm103', 'TLM 103 gratis', 'Im Dezember zu jeder Buchung inklusive. Einfach bei der Buchung dazusagen.') + infoKarte('xmas-u87', 'Neumann U87 −50 %', 'Im Dezember zum halben Preis, mit Credits 1 statt 2 Credits.') : ''}
+      ${XMAS ? infoKarte(['s5-01', 'CLOUDSMEMBER · −20 %', 'Dein fester', 'Studioplatz.'], 'Mitgliedschaft 3 Monate −20 %', 'Tarif S oder M, Abschluss bis 31.12. Wir schicken Ihnen den Vertrag.', ['Anfragen per WhatsApp', wa('Hallo CloudStudios, ich interessiere mich für die Weihnachts-Mitgliedschaft (3 Monate −20 %).')]) : ''}
+      ${infoKarte(['s1-09', '24.12.–02.01. · STUDIO 1', 'Zwischen den', 'Jahren.'], 'Zwischen den Jahren', 'Studio 1 vom 24.12. bis 02.01. für 12,00 € pro Stunde statt 15,00 €.', ['Buchen per WhatsApp', wa('Hallo CloudStudios, ich möchte Studio 1 zwischen den Jahren buchen.')])}
+      ${XMAS ? infoKarte(['shop/tlm102.jpg', 'MIC-UPGRADE · DEZEMBER', 'TLM 103', 'gratis.'], 'TLM 103 gratis', 'Im Dezember zu jeder Buchung inklusive. Einfach bei der Buchung dazusagen.') + infoKarte(['s1-06', 'MIC-UPGRADE · DEZEMBER', 'U87 zum', 'halben Preis.'], 'Neumann U87 −50 %', 'Im Dezember zum halben Preis, mit Credits 1 statt 2 Credits.') : ''}
     </div>` : '';
     inhalt = `<h2 style="font-size:22px">Shop</h2><div class="hinweis">Credits, Gutscheine und bald Merch von Clouds Records</div>
     ${S.kunden[S.kunde]?.label ? `<div class="mono" style="margin-top:14px">CLOUDS RECORDS · LABEL-CREDITS NACHBUCHEN</div><div class="karte" style="margin-top:6px;padding:12px"><div class="hinweis">Gleiche Bedingungen wie Ihre Label-Credits: nur Studio 1, gültig bis Monatsende, verrechnet wird nur, was Sie einlösen. Cem gibt die Anfrage frei.</div><div class="chips" style="margin-top:8px">${[5, 10, 20].map((n) => `<button data-labelnach="${n}">+ ${n} Credits</button>`).join('')}</div></div>` : ''}
